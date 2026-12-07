@@ -26,7 +26,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
   const [note, setNote] = useState(() => currentProject?.info.description || '');
   const [password, setPassword] = useState('');
   const [useEncryption, setUseEncryption] = useState(true);
-  const [isPortable, setIsPortable] = useState(false);
+  const [isPortable, setIsPortable] = useState(true);
   const [exportPath, setExportPath] = useState(() => {
     if (currentProject?.folderPath) {
       return `${currentProject.folderPath.replace(/[\\/]+$/, '')}/build`;
@@ -409,7 +409,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
                   </span>
                 </label>
                 <div className="text-[11px] text-[#64748b] dark:text-[#94a3b8] pl-5 leading-relaxed">
-                  Kịch bản được đóng gói vào file <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{appName}{isMac ? '.svblaunch' : '.exe'}</span>. Gói chứa dữ liệu kịch bản; cần cài Editor để chạy.
+                  Kịch bản được đóng gói vào file <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{appName}{isMac ? '.svblaunch' : '.exe'}</span>. {isPortable && !isMac ? 'Bao gồm Runtime trong EXE, không xuất mã nguồn rời.' : 'Máy nhận cần cài Editor để chạy.'}
                 </div>
 
                 <label className="flex items-center space-x-2 cursor-pointer pt-1">
@@ -421,11 +421,11 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
                     className="rounded text-[#1677ff] focus:ring-0 cursor-pointer"
                   />
                   <span className="text-xs text-[#334155] dark:text-[#cbd5e1] font-medium">
-                    {isMac ? 'macOS: sử dụng Editor đã cài để chạy Runtime' : '📦 Đóng gói Portable'}
+                    {isMac ? 'macOS: sử dụng Editor đã cài để chạy Runtime' : '📦 Một file EXE độc lập (kèm Runtime)'}
                   </span>
                 </label>
                 <div className="text-[11px] text-[#64748b] dark:text-[#94a3b8] pl-5 leading-relaxed">
-                  Cần cài SV Browser Automate Editor trên máy nhận để mở gói kịch bản.
+                  {isMac ? 'Cần cài Editor trên máy Mac nhận gói.' : isPortable ? 'Chỉ gửi file EXE; máy nhận không cần cài Editor. Lần mở đầu tự giải nén Runtime vào dữ liệu ứng dụng.' : 'Chế độ gói nhỏ: máy nhận cần cài Editor.'}
                 </div>
               </div>
 

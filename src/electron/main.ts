@@ -1,3 +1,4 @@
+import { packRuntimeZip, runtimeLoaderCSharp } from './singleFileRuntime';
 import { registerRuntimeActivation } from './runtimeActivation';
 import { hasProLicense, registerLicenseHandlers, verifyBuildPassword } from './license';
 import { app, BrowserWindow, ipcMain, dialog, clipboard, desktopCapturer, screen, shell, nativeImage, powerSaveBlocker } from 'electron';
@@ -434,6 +435,7 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
   note?: string;
   isPortable?: boolean;
 }) => {
+  let buildStaging: string | undefined;
   try {
     if (!await hasProLicense()) {
       return { success: false, error: 'Chỉ key PRO mới được sử dụng chức năng Build.' };
@@ -543,7 +545,9 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
     }, null, 2);
 
     // Determine target directory
-    const targetDir = exportPath ? exportPath : path.join(folderPath, 'build');
+    const outputDir = exportPath ? exportPath : path.join(folderPath, 'build');
+    const singleFile = process.platform === 'win32' && isPortable !== false;
+    const targetDir = singleFile ? (buildStaging = fs.mkdtempSync(path.join(os.tmpdir(), 'svb-single-build-'))) : outputDir;
     if (!fs.existsSync(targetDir)) {
       fs.mkdirSync(targetDir, { recursive: true });
     }
@@ -666,7 +670,7 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
     const appExeName = 'SV Browser Automate Editor.exe';
 
     // If Portable mode is selected: copy runtime dependencies into targetDir/runtime so it runs anywhere without install
-    if (isPortable) {
+    if (singleFile) {
       try {
         const candidateRuntimeDirs = [
           path.dirname(process.execPath),
@@ -674,11 +678,10 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
           path.join(process.env.LOCALAPPDATA || '', 'Programs', 'sv-browser-automate-editor'),
           'C:\\Program Files\\SV Browser Automate Editor',
         ];
+        const originalFs: typeof fs = require('original-fs');
         const sourceRuntimeDir = candidateRuntimeDirs.find(d => 
-          fs.existsSync(d) && (
-            fs.existsSync(path.join(d, 'SV Browser Automate Editor.exe')) ||
-            fs.existsSync(path.join(d, 'resources', 'app.asar'))
-          )
+          originalFs.existsSync(path.join(d, 'SV Browser Automate Editor.exe')) &&
+          originalFs.existsSync(path.join(d, 'resources', 'app.asar'))
         );
 
         if (sourceRuntimeDir) {
@@ -688,29 +691,34 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
           }
 
           const copyRecursive = (src: string, dest: string) => {
-            if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
-            const entries = fs.readdirSync(src, { withFileTypes: true });
-            for (const entry of entries) {
+            originalFs.mkdirSync(dest, {recursive:true});
+            for (const entry of originalFs.readdirSync(src, {withFileTypes:true})) {
               if (entry.name.startsWith('Uninstall') || entry.name.endsWith('.log') || entry.name === '.git') continue;
-              const sPath = path.join(src, entry.name);
-              const dPath = path.join(dest, entry.name);
-              if (entry.isDirectory()) {
-                copyRecursive(sPath, dPath);
-              } else {
-                try {
-                  fs.copyFileSync(sPath, dPath);
-                } catch {}
-              }
+              const source = path.join(src, entry.name), target = path.join(dest, entry.name);
+              if (entry.isDirectory()) copyRecursive(source, target);
+              else originalFs.copyFileSync(source, target);
             }
           };
 
           copyRecursive(sourceRuntimeDir, runtimeTargetDir);
-        }
-      } catch (copyErr) {
-        console.error('Lỗi sao chép runtime portable:', copyErr);
+          for (const relative of [appExeName, 'resources/app.asar', 'icudtl.dat', 'resources.pak']) {
+            const src = path.join(sourceRuntimeDir, relative), dst = path.join(runtimeTargetDir, relative);
+            if (!originalFs.existsSync(dst) || originalFs.statSync(src).size !== originalFs.statSync(dst).size) {
+              throw Error('Runtime portable thiếu hoặc hỏng file: ' + relative);
+            }
+          }
+        } else { throw Error('Không tìm thấy Runtime đầy đủ để đóng gói portable.'); }
+      } catch (copyErr: any) {
+        throw Error('Không thể sao chép Runtime portable: ' + copyErr.message);
       }
     }
 
+    let embeddedRuntimeZip: string | undefined;
+    let embeddedRuntimeHash = '';
+    if (singleFile) {
+      embeddedRuntimeZip = path.join(targetDir, 'runtime.zip');
+      embeddedRuntimeHash = packRuntimeZip(path.join(targetDir, 'runtime'), embeddedRuntimeZip);
+    }
     if (cscPath && fs.existsSync(physicalIconPath)) {
       const tempCsPath = path.join(os.tmpdir(), `__temp_runner_${Date.now()}.cs`);
       const tempPkgPath = path.join(os.tmpdir(), `__temp_pkg_${Date.now()}.svblaunch`);
@@ -727,7 +735,10 @@ using Microsoft.Win32;
 
 namespace SVBRunner {
     static class Program {
+        ${singleFile ? runtimeLoaderCSharp(embeddedRuntimeHash) : ''}
         static string FindEditor(string baseDir, string exeName) {
+            string bundled = Path.Combine(baseDir, "runtime", exeName);
+            if (File.Exists(bundled) && File.Exists(Path.Combine(baseDir, "runtime", "resources", "app.asar"))) return bundled;
             // 1. Kiểm tra đường dẫn lưu trong bộ nhớ đệm (nếu người dùng đã từng chỉ định)
             try {
                 string cacheFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "sv-browser-automate-runtime", "editor_path.txt");
@@ -870,20 +881,6 @@ namespace SVBRunner {
             try {
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory;
 
-                // Dọn dẹp các file kịch bản thô nếu có trong thư mục để bảo mật
-                try {
-                    string[] looseScripts = Directory.GetFiles(baseDir, "*.gscript");
-                    foreach (var f in looseScripts) {
-                        try { File.Delete(f); } catch {}
-                    }
-                    string looseGpmsln = Path.Combine(baseDir, "info.gpmsln");
-                    if (File.Exists(looseGpmsln)) { try { File.Delete(looseGpmsln); } catch {} }
-                    string looseSvbsln = Path.Combine(baseDir, "info.svbsln");
-                    if (File.Exists(looseSvbsln)) { try { File.Delete(looseSvbsln); } catch {} }
-                    string looseRuntime = Path.Combine(baseDir, "runtime.json");
-                    if (File.Exists(looseRuntime)) { try { File.Delete(looseRuntime); } catch {} }
-                } catch {}
-
                 string runtimeDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "sv-browser-automate-runtime");
                 Directory.CreateDirectory(runtimeDir);
                 string pkgDir = Path.Combine(runtimeDir, "packages");
@@ -918,7 +915,7 @@ namespace SVBRunner {
                 }
 
                 string exeName = @"${appExeName}";
-                string targetExe = FindEditor(baseDir, exeName);
+                string targetExe = ${singleFile ? 'ExtractRuntime()' : 'FindEditor(baseDir, exeName)'};
 
                 // Nếu vẫn chưa tìm thấy tự động, hiển thị hộp thoại hỏi người dùng có muốn chỉ định file exe không
                 if (targetExe == null || !File.Exists(targetExe)) {
@@ -971,7 +968,8 @@ namespace SVBRunner {
 `;
       try {
         fs.writeFileSync(tempCsPath, csSource, 'utf-8');
-        const compileCmd = `"${cscPath}" /nologo /target:winexe /r:System.Windows.Forms.dll /win32icon:"${physicalIconPath}" /resource:"${tempPkgPath}",EmbeddedPackage.svblaunch /out:"${targetExePath}" "${tempCsPath}"`;
+        const runtimeResource = embeddedRuntimeZip ? ` /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /resource:"${embeddedRuntimeZip}",EmbeddedRuntime.zip` : '';
+        const compileCmd = `"${cscPath}" /nologo /target:winexe /r:System.Windows.Forms.dll /win32icon:"${physicalIconPath}" /resource:"${tempPkgPath}",EmbeddedPackage.svblaunch${runtimeResource} /out:"${targetExePath}" "${tempCsPath}"`;
         execSync(compileCmd, { stdio: 'pipe' });
         if (fs.existsSync(targetExePath)) {
           runnerExePath = targetExePath;
@@ -1001,6 +999,14 @@ namespace SVBRunner {
       };
     }
 
+    if (singleFile) {
+      fs.mkdirSync(outputDir, {recursive:true});
+      const standalone = path.join(outputDir, safeName + '.exe');
+      const originalFs: typeof fs = require('original-fs');
+      originalFs.copyFileSync(runnerExePath, standalone);
+      if (originalFs.statSync(standalone).size !== originalFs.statSync(runnerExePath).size) throw Error('File EXE xuất ra không đầy đủ.');
+      return await finishBuild({success:true, packagePath:standalone, launcherPath:standalone, exePath:standalone, targetDir:outputDir, appName:app_name});
+    }
     return await finishBuild({
       success: true,
       packagePath: finalPackagePath,
@@ -1011,6 +1017,10 @@ namespace SVBRunner {
     });
   } catch (err: any) {
     return { success: false, error: err.message };
+  } finally {
+    if (buildStaging && path.dirname(buildStaging) === os.tmpdir() && path.basename(buildStaging).startsWith('svb-single-build-')) {
+      try { require('original-fs').rmSync(buildStaging, {recursive:true, force:true}); } catch {}
+    }
   }
 });
 
