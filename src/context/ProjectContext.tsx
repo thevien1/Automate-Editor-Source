@@ -1,3 +1,4 @@
+import { isProLicenseKey } from '../electron/license';
 import { indexWorkflow } from '../utils/workflowLocation';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { ProjectData, ProjectRuntimeConfig, ActionNode, BaseNode, NormalBlockNode, BlockNode, WorkflowNode, ForBlockNode, IfBlockNode, WhileBlockNode, EditorFile } from '../types/gscript';
@@ -527,7 +528,14 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [showAiModal, setShowAiModal] = useState<boolean>(false);
   const [aiPreviewData, setAiPreviewData] = useState<{ nodes: any[]; target?: string } | null>(null);
   const [showRuntimeModal, setShowRuntimeModal] = useState<boolean>(false);
-  const [showBuildModal, setShowBuildModal] = useState<boolean>(false);
+  const [showBuildModal, setBuildModalOpen] = useState<boolean>(false);
+  const setShowBuildModal = (show: boolean) => {
+    if (show && !isProLicenseKey(localStorage.getItem('gpm_license_key'))) {
+      showToast('Yêu cầu PRO', 'Chỉ key PRO mới được sử dụng chức năng Build. Vui lòng kiểm tra key trong Settings.');
+      return;
+    }
+    setBuildModalOpen(show);
+  };
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
   const [showUpdateModal, setShowUpdateModal] = useState<boolean>(false);
   const [showJsonModal, setShowJsonModal] = useState<boolean>(false);

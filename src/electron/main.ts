@@ -1,3 +1,4 @@
+import { isProLicenseKey } from './license';
 import { app, BrowserWindow, ipcMain, dialog, clipboard, desktopCapturer, screen, shell, nativeImage, powerSaveBlocker } from 'electron';
 import path from 'path';
 import fs from 'fs';
@@ -422,6 +423,7 @@ ipcMain.handle('app:getLaunchArgs', (event) => {
 
 // Build .svblaunch Package IPC
 ipcMain.handle('fs:buildPackage', async (_, data: {
+  licenseKey?: string;
   folderPath: string;
   exportPath?: string;
   packageName?: string;
@@ -433,6 +435,9 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
   isPortable?: boolean;
 }) => {
   try {
+    if (!isProLicenseKey(data.licenseKey)) {
+      return { success: false, error: 'Chỉ key PRO mới được sử dụng chức năng Build.' };
+    }
     const { folderPath, exportPath, packageName, version, author, password, useLicense, note, isPortable } = data;
     if (!fs.existsSync(folderPath)) {
       return { success: false, error: 'Thư mục dự án không tồn tại: ' + folderPath };

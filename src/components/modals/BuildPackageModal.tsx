@@ -1,3 +1,4 @@
+import { isProLicenseKey } from '../../electron/license';
 import React, { useState, useEffect } from 'react';
 import { X, FolderOpen, Check, Key, Play, Box, Sparkles, CheckCircle2 } from '../common/Icons';
 import { useProject } from '../../context/ProjectContext';
@@ -81,6 +82,11 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
   };
 
   const handleBuild = async () => {
+    if (!isProLicenseKey(localStorage.getItem('gpm_license_key'))) {
+      showToast('Yêu cầu PRO', 'Chỉ key PRO mới được sử dụng chức năng Build.');
+      onClose();
+      return;
+    }
     if (!currentProject?.folderPath) return;
     setIsBuilding(true);
     setBuildProgress(5);
@@ -106,6 +112,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
     try {
       if ((window as any).electronAPI?.buildPackage) {
         const res = await (window as any).electronAPI.buildPackage({
+          licenseKey: localStorage.getItem('gpm_license_key'),
           folderPath: currentProject.folderPath,
           exportPath: exportPath || undefined,
           packageName: appName.trim(),

@@ -1,3 +1,4 @@
+import { isProLicenseKey } from '../../electron/license';
 import React, { useState, useEffect } from 'react';
 import { X, Settings, Palette, Key, Sparkles, Check, Eye, EyeOff, Save, RefreshCw } from '../common/Icons';
 import { useProject } from '../../context/ProjectContext';
@@ -51,7 +52,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     return localStorage.getItem('gpm_license_key') || '';
   });
   const [licenseStatus, setLicenseStatus] = useState<'free' | 'pro'>(() => {
-    return localStorage.getItem('gpm_license_key') ? 'pro' : 'free';
+    return isProLicenseKey(localStorage.getItem('gpm_license_key')) ? 'pro' : 'free';
   });
 
   // AI API Keys
@@ -95,9 +96,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     localStorage.setItem('gpm_accent_color', selectedColor);
     setAccentColor(selectedColor);
 
-    if (licenseKey.trim()) {
+    {
       localStorage.setItem('gpm_license_key', licenseKey.trim());
-      setLicenseStatus('pro');
+      setLicenseStatus(isProLicenseKey(licenseKey) ? 'pro' : 'free');
     }
 
     localStorage.setItem('gpm_ai_openai_key', openaiKey.trim());
@@ -270,9 +271,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 <button
                   type="button"
                   onClick={() => {
-                    if (licenseKey.trim()) {
+                    {
                       localStorage.setItem('gpm_license_key', licenseKey.trim());
-                      setLicenseStatus('pro');
+                      setLicenseStatus(isProLicenseKey(licenseKey) ? 'pro' : 'free');
                     }
                   }}
                   className="px-3 py-1.5 bg-[#1677ff] hover:bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors"
