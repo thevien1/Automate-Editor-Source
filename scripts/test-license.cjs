@@ -10,3 +10,4 @@ test('invalid and trial browser licenses cannot build',async()=>{for(const f of 
 test('build password is checked without consuming activations',async()=>{const f=fixture();assert.equal(await f.api.verifyBuildPassword('SV-password'),true);const c=f.calls[0];assert.ok(c.url.endsWith('/software-keys/verify'));assert.deepEqual(JSON.parse(c.options.body),{password:'SV-password',consume:false});});
 
 
+test('consumption is explicit and normal verification does not spend an activation',async()=>{const f=fixture();await f.api.verifyBuildPassword('test',true);assert.equal(JSON.parse(f.calls[0].options.body).consume,true);});

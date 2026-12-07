@@ -33,15 +33,15 @@ function browserStatus(): Promise<{pro: boolean}> {
   })().finally(() => { pending = null; });
   return pending;
 }
-export async function verifyBuildPassword(password: unknown): Promise<boolean> {
+export async function verifyBuildPassword(password: unknown, consume = false): Promise<boolean> {
   if (typeof password !== 'string' || !password.trim()) return false;
   const response = await fetch('https://api.svbrowser.site/api/v1/software-keys/verify', {
     method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({password: password.trim(), consume: false}), signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({password: password.trim(), consume}), signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) return false;
   const body: any = await response.json();
-  return (body.data || body).valid === true;
+  return body.valid === true || (body.valid === undefined && body.data?.valid === true);
 }
 export function registerLicenseHandlers() {
   ipcMain.handle('license:status', () => browserStatus());

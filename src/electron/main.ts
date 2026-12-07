@@ -438,8 +438,14 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
       return { success: false, error: 'Chỉ key PRO mới được sử dụng chức năng Build.' };
     }
     const { folderPath, exportPath, packageName, version, author, password, useLicense, note, isPortable } = data;
+    const finishBuild = async (result: any) => {
+      try {
+        if (await verifyBuildPassword(password, true)) return result;
+      } catch { /* Never retry a consumption request automatically. */ }
+      return { success: false, error: 'Đã tạo file nhưng chưa xác nhận được lượt kích hoạt. Vui lòng kiểm tra mã tại https://svbrowser.site/software-keys trước khi thử lại.' };
+    };
     if (!await verifyBuildPassword(password)) {
-      return { success: false, error: 'Mật khẩu đóng gói không hợp lệ hoặc đã hết lượt. Vui lòng kiểm tra lại.' };
+      return { success: false, error: 'Vui lòng nhập đúng mật khẩu đã tạo. Nếu mã không hợp lệ hoặc hết lượt, tạo mã mới tại https://svbrowser.site/software-keys.' };
     }
 
     if (!fs.existsSync(folderPath)) {
@@ -545,11 +551,11 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
       const safeName = app_name.replace(/[\\/:*?"<>|]/g, '_');
       const packagePath = path.join(targetDir, `${safeName}.svblaunch`);
       fs.writeFileSync(packagePath, svbLaunchContent, 'utf-8');
-      if (process.platform !== 'darwin') return { success: true, packagePath, targetDir, appName: app_name };
+      if (process.platform !== 'darwin') return await finishBuild({ success: true, packagePath, targetDir, appName: app_name });
       const launcherPath = path.join(targetDir, `${safeName}.command`);
       fs.writeFileSync(launcherPath, macLauncher(`${safeName}.svblaunch`), { encoding: 'utf-8', mode: 0o755 });
       fs.chmodSync(launcherPath, 0o755);
-      return { success: true, packagePath, launcherPath, targetDir, appName: app_name };
+      return await finishBuild({ success: true, packagePath, launcherPath, targetDir, appName: app_name });
     }
 
     // Safe helper to strip Windows hidden/readonly attributes and remove file before overwriting
@@ -994,14 +1000,14 @@ namespace SVBRunner {
       };
     }
 
-    return {
+    return await finishBuild({
       success: true,
       packagePath: finalPackagePath,
       launcherPath: runnerExePath,
       exePath: runnerExePath,
       targetDir,
       appName: app_name,
-    };
+    });
   } catch (err: any) {
     return { success: false, error: err.message };
   }

@@ -86,6 +86,10 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
       onClose();
       return;
     }
+    if (!password.trim()) {
+      setBuildResult({ success: false, error: 'Vui lòng nhập mật khẩu phần mềm. Nếu chưa có mã, hãy tạo mã mới tại svbrowser.site/software-keys.' });
+      return;
+    }
     if (!currentProject?.folderPath) return;
     setIsBuilding(true);
     setBuildProgress(5);
@@ -376,17 +380,20 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
               {/* Password protection */}
               <div className="space-y-1">
                 <label className="font-semibold text-[#1e293b] dark:text-[#f1f5f9] flex items-center justify-between">
-                  <span>Mật khẩu bảo vệ (Tùy chọn)</span>
-                  <span className="text-[10px] text-[#94a3b8] font-normal">Để trống nếu không đặt mật khẩu</span>
+                  <span>Mật khẩu phần mềm (Bắt buộc)</span>
+                  <span className="text-[10px] text-[#94a3b8] font-normal">Nhập đúng mã đã tạo trên website</span>
                 </label>
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#080d19] border border-[#cbd5e1] dark:border-[#1e293b] rounded-lg text-[#1e293b] dark:text-[#f1f5f9] focus:outline-none focus:border-[#1677ff]"
-                  placeholder="Nhập mật khẩu chạy kịch bản nếu có..."
+                  required
+                  placeholder="Nhập mã mật khẩu phần mềm đã tạo..."
                 />
               </div>
+
+              <button type="button" className="text-xs text-blue-600 hover:underline text-left" onClick={() => (window as any).electronAPI?.openExternal('https://svbrowser.site/software-keys')}>Chưa có mã hoặc mã hết lượt? Tạo mật khẩu mới ↗</button>
 
               {/* Options */}
               <div className="pt-2 border-t border-[#e2e8f0] dark:border-[#1e293b] space-y-2">
