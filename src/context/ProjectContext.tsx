@@ -1,4 +1,4 @@
-import { isProLicenseKey } from '../electron/license';
+import { KeyRound } from 'lucide-react';
 import { indexWorkflow } from '../utils/workflowLocation';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { ProjectData, ProjectRuntimeConfig, ActionNode, BaseNode, NormalBlockNode, BlockNode, WorkflowNode, ForBlockNode, IfBlockNode, WhileBlockNode, EditorFile } from '../types/gscript';
@@ -169,6 +169,7 @@ interface ProjectContextType {
   setShowRuntimeModal: (show: boolean) => void;
   showBuildModal: boolean;
   setShowBuildModal: (show: boolean) => void;
+  requestProLicense: () => void;
   showSettingsModal: boolean;
   setShowSettingsModal: (show: boolean) => void;
   showUpdateModal: boolean;
@@ -529,9 +530,9 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [aiPreviewData, setAiPreviewData] = useState<{ nodes: any[]; target?: string } | null>(null);
   const [showRuntimeModal, setShowRuntimeModal] = useState<boolean>(false);
   const [showBuildModal, setBuildModalOpen] = useState<boolean>(false);
-  const setShowBuildModal = (show: boolean) => {
-    if (show && !isProLicenseKey(localStorage.getItem('gpm_license_key'))) {
-      showToast('Yêu cầu PRO', 'Chỉ key PRO mới được sử dụng chức năng Build. Vui lòng kiểm tra key trong Settings.');
+  const setShowBuildModal = async (show: boolean) => {
+    if (show && !await (window as any).electronAPI?.getLicenseStatus?.().then((s: any) => s.pro === true).catch(() => false)) {
+      requestProLicense();
       return;
     }
     setBuildModalOpen(show);
@@ -546,6 +547,20 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const showConfirmModal = (options: ConfirmModalOptions) => {
     setConfirmModalState(options);
+  };
+
+  const requestProLicense = () => {
+    showConfirmModal({
+      title: 'Mở khóa Build với bản quyền PRO',
+      subtitle: 'Đóng gói kịch bản thành ứng dụng của riêng bạn',
+      message: 'Tính năng Build dành riêng cho bản quyền PRO. Vui lòng mua bản quyền PRO để đóng gói và chia sẻ kịch bản. Nếu đã có bản quyền, hãy nhập key trong phần Cài đặt để tiếp tục.',
+      variant: 'info',
+      icon: <KeyRound className="w-6 h-6" />,
+      warningNote: 'Bạn vẫn có thể tiếp tục chỉnh sửa và chạy kịch bản với phiên bản hiện tại.',
+      confirmText: 'Nhập key PRO',
+      cancelText: 'Để sau',
+      onConfirm: () => setShowSettingsModal(true),
+    });
   };
 
   const closeConfirmModal = () => {
@@ -1975,6 +1990,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setShowRuntimeModal,
         showBuildModal,
         setShowBuildModal,
+        requestProLicense,
         showSettingsModal,
         setShowSettingsModal,
         showUpdateModal,

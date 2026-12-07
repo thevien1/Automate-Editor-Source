@@ -1,4 +1,3 @@
-import { isProLicenseKey } from '../../electron/license';
 import React, { useState, useEffect } from 'react';
 import { X, Settings, Palette, Key, Sparkles, Check, Eye, EyeOff, Save, RefreshCw } from '../common/Icons';
 import { useProject } from '../../context/ProjectContext';
@@ -49,11 +48,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   // License state
   const [showLicenseInput, setShowLicenseInput] = useState<boolean>(false);
   const [licenseKey, setLicenseKey] = useState<string>(() => {
-    return localStorage.getItem('gpm_license_key') || '';
+    return '';
   });
-  const [licenseStatus, setLicenseStatus] = useState<'free' | 'pro'>(() => {
-    return isProLicenseKey(localStorage.getItem('gpm_license_key')) ? 'pro' : 'free';
-  });
+  const [licenseStatus, setLicenseStatus] = useState<'free' | 'pro'>('free');
+  const [licenseBusy, setLicenseBusy] = useState(false);
+  const [licenseMessage, setLicenseMessage] = useState('');
+  useEffect(() => {
+    if (isOpen) (window as any).electronAPI?.getLicenseStatus?.().then((s: any) => setLicenseStatus(s.pro ? 'pro' : 'free')).catch(() => setLicenseStatus('free'));
+  }, [isOpen]);
+  const activateLicense = async () => {
+    if (licenseBusy) return;
+    setLicenseBusy(true); setLicenseMessage('Đang kiểm tra và kích hoạt key…');
+    try {
+      const result = await (window as any).electronAPI?.activateLicense?.(licenseKey);
+      if (result?.pro) {
+        setLicenseStatus('pro'); setLicenseKey('');
+        localStorage.removeItem('gpm_license_key');
+        setLicenseMessage(result.warning || 'Kích hoạt PRO thành công.');
+      } else setLicenseMessage(result?.error || 'Chưa thể xác thực key. Vui lòng thử lại.');
+    } catch { setLicenseMessage('Không thể kết nối dịch vụ bản quyền.'); }
+    finally { setLicenseBusy(false); }
+  };
 
   // AI API Keys
   const [openaiKey, setOpenaiKey] = useState<string>(() => {
@@ -96,10 +111,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     localStorage.setItem('gpm_accent_color', selectedColor);
     setAccentColor(selectedColor);
 
-    {
-      localStorage.setItem('gpm_license_key', licenseKey.trim());
-      setLicenseStatus(isProLicenseKey(licenseKey) ? 'pro' : 'free');
-    }
+
 
     localStorage.setItem('gpm_ai_openai_key', openaiKey.trim());
     localStorage.setItem('gpm_ai_claude_key', claudeKey.trim());
@@ -270,19 +282,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    {
-                      localStorage.setItem('gpm_license_key', licenseKey.trim());
-                      setLicenseStatus(isProLicenseKey(licenseKey) ? 'pro' : 'free');
-                    }
-                  }}
+                  onClick={activateLicense}
+                  disabled={licenseBusy || !licenseKey.trim()}
                   className="px-3 py-1.5 bg-[#1677ff] hover:bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors"
                 >
-                  Activate
+                  {licenseBusy ? 'Đang xác thực…' : 'Kích hoạt PRO'}
                 </button>
               </div>
             )}
           </div>
+
+          {licenseMessage && <p role="status" className="text-xs text-slate-600 dark:text-slate-300">{licenseMessage}</p>}
 
           {/* Section 3: AI Providers matching Image 1 */}
           <div className="bg-[#fafbfc] dark:bg-[#0a0f1d] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl p-4 space-y-3.5 shadow-2xs">

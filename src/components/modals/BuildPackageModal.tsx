@@ -1,4 +1,3 @@
-import { isProLicenseKey } from '../../electron/license';
 import React, { useState, useEffect } from 'react';
 import { X, FolderOpen, Check, Key, Play, Box, Sparkles, CheckCircle2 } from '../common/Icons';
 import { useProject } from '../../context/ProjectContext';
@@ -11,7 +10,7 @@ interface BuildPackageModalProps {
 
 export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, onClose }) => {
   const isMac = (window as any).electronAPI?.platform === 'darwin';
-  const { currentProject, setScreen, openProjectByPath, showToast } = useProject();
+  const { currentProject, setScreen, openProjectByPath, showToast, requestProLicense } = useProject();
 
   // 1. Tự động hiển thị mẫu tên kèm " SV Browser" ở cuối
   const [appName, setAppName] = useState(() => {
@@ -82,8 +81,8 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
   };
 
   const handleBuild = async () => {
-    if (!isProLicenseKey(localStorage.getItem('gpm_license_key'))) {
-      showToast('Yêu cầu PRO', 'Chỉ key PRO mới được sử dụng chức năng Build.');
+    if (!await (window as any).electronAPI?.getLicenseStatus?.().then((s: any) => s.pro === true).catch(() => false)) {
+      requestProLicense();
       onClose();
       return;
     }
@@ -112,7 +111,6 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
     try {
       if ((window as any).electronAPI?.buildPackage) {
         const res = await (window as any).electronAPI.buildPackage({
-          licenseKey: localStorage.getItem('gpm_license_key'),
           folderPath: currentProject.folderPath,
           exportPath: exportPath || undefined,
           packageName: appName.trim(),
