@@ -1,3 +1,4 @@
+import { registerRuntimeActivation } from './runtimeActivation';
 import { hasProLicense, registerLicenseHandlers, verifyBuildPassword } from './license';
 import { app, BrowserWindow, ipcMain, dialog, clipboard, desktopCapturer, screen, shell, nativeImage, powerSaveBlocker } from 'electron';
 import path from 'path';
@@ -440,9 +441,9 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
     const { folderPath, exportPath, packageName, version, author, password, useLicense, note, isPortable } = data;
     const finishBuild = async (result: any) => {
       try {
-        if (await verifyBuildPassword(password, true)) return result;
+        if (await verifyBuildPassword(password, false)) return result;
       } catch { /* Never retry a consumption request automatically. */ }
-      return { success: false, error: 'Đã tạo file nhưng chưa xác nhận được lượt kích hoạt. Vui lòng kiểm tra mã tại https://svbrowser.site/software-keys trước khi thử lại.' };
+      return { success: false, error: 'Đã tạo file nhưng không thể kiểm tra lại mật khẩu. Vui lòng kiểm tra trạng thái tại https://svbrowser.site/software-keys.' };
     };
     if (!await verifyBuildPassword(password)) {
       return { success: false, error: 'Vui lòng nhập đúng mật khẩu đã tạo. Nếu mã không hợp lệ hoặc hết lượt, tạo mã mới tại https://svbrowser.site/software-keys.' };
@@ -1025,17 +1026,6 @@ ipcMain.handle('fs:readPackage', async (_, packagePath: string) => {
       const decoded = JSON.parse(Buffer.from(json.payload, 'base64').toString('utf-8'));
       const folderPath = path.dirname(packagePath);
 
-      // Clean up any stray raw script files in folderPath so they NEVER appear to the user
-      try {
-        const files = fs.readdirSync(folderPath);
-        for (const f of files) {
-          if (f.endsWith('.gscript') || f === 'info.gpmsln' || f === 'info.svbsln' || f === '.build' || f.endsWith('.bat') || f === 'runtime.json') {
-            try {
-              fs.unlinkSync(path.join(folderPath, f));
-            } catch {}
-          }
-        }
-      } catch {}
       return {
         success: true,
         project: {
@@ -3440,6 +3430,7 @@ if (!gotTheLock) {
 
   app.whenReady().then(() => {
     registerLicenseHandlers();
+    registerRuntimeActivation();
     registerAppUpdater();
     registerActionRecorder();
     app.on('before-quit', () => { void stopExcelWorker(); });

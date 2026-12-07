@@ -276,24 +276,32 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     setPasswordError('');
   }, [currentProjectKey]);
 
-  const handleUnlock = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!passwordInput) {
-      setPasswordError('Vui lòng nhập mật khẩu');
-      return;
-    }
-
+  useEffect(() => {
+    if (!isOpen || !isPasswordRequired || !currentProject?.packagePath) return;
+    let active = true;
+    setUnlockedProjectKeys(prev => { const next = new Set(prev); next.delete(currentProjectKey); return next; });
     setIsVerifyingPassword(true);
-    setTimeout(() => {
-      if (passwordInput === targetPassword) {
-        setUnlockedProjectKeys((prev) => new Set([...prev, currentProjectKey]));
-        setPasswordError('');
-        setPasswordInput('');
-      } else {
-        setPasswordError('Mật khẩu không chính xác! Vui lòng kiểm tra lại.');
-      }
-      setIsVerifyingPassword(false);
-    }, 120);
+    (window as any).electronAPI?.authorizeRuntime({packagePath: currentProject.packagePath}).then((res: any) => {
+      if (active && res?.allowed) setUnlockedProjectKeys(prev => new Set([...prev,currentProjectKey]));
+      else if (active && res?.error) setPasswordError(res.error);
+    }).catch(() => { if(active) setPasswordError('Không thể kiểm tra quyền chạy với máy chủ.'); })
+      .finally(() => { if(active) setIsVerifyingPassword(false); });
+    return () => { active = false; };
+  }, [isOpen,currentProjectKey,isPasswordRequired]);
+
+  const handleUnlock = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (isVerifyingPassword || !currentProject?.packagePath) return;
+    if (!passwordInput.trim()) { setPasswordError('Vui lòng nhập mật khẩu'); return; }
+    setIsVerifyingPassword(true);
+    try {
+      const res = await (window as any).electronAPI?.authorizeRuntime({packagePath:currentProject.packagePath,password:passwordInput,activate:true});
+      if(res?.allowed) {
+        setUnlockedProjectKeys(prev => new Set([...prev,currentProjectKey]));
+        setPasswordError('');setPasswordInput('');
+      } else setPasswordError(res?.error || 'Máy này chưa được phép chạy hoặc mã đã hết chỗ.');
+    } catch { setPasswordError('Không thể kết nối máy chủ kích hoạt.'); }
+    finally { setIsVerifyingPassword(false); }
   };
 
   // Step 1: Session name
@@ -1460,6 +1468,14 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
   // Multi-thread automation runner
   const startMultiThreadExecution = async (retryIncomplete = false) => {
+    if (isPasswordRequired) {
+      const access = await (window as any).electronAPI?.authorizeRuntime({packagePath:currentProject?.packagePath}).catch(() => null);
+      if (!access?.allowed) {
+        setUnlockedProjectKeys(prev => {const next = new Set(prev);next.delete(currentProjectKey);return next;});
+        setPasswordError(access?.error || 'Không thể xác nhận quyền chạy trên máy này.');
+        return;
+      }
+    }
     if (executionActiveRef.current) return;
     const retryQueue = retryIncomplete
       ? threads.filter(thread => thread.status !== 'completed').map(thread => ({
@@ -3687,7 +3703,9 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
             (launchRes?.data?.port ? `127.0.0.1:${launchRes.data.port}` : null);
 
           if (!addr) {
-            const errMsg = launchRes?.message || 'Failed to start profile in SV Browser';
+            const errMsg = String(launchRes?.message || '').toUpperCase() === 'OK'
+              ? 'API mở profile thành công nhưng không trả cổng CDP. Nhân Mullvad không hỗ trợ CDP; hãy chọn profile Chromium để chạy workflow này.'
+              : launchRes?.message || 'Không mở được profile hoặc API không trả cổng điều khiển CDP.';
             updateThreadLog(threadId, 'error', `✕ ${errMsg}`);
             setThreadStatus(threadId, 'error');
             if (effectiveProfileId) await stopProfileApi(effectiveProfileId);
@@ -8483,7 +8501,9 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
         </div>
 
         {/* Modal Main Body: Password Authentication Screen if Protected */}
-        {!isUnlocked ? (
+        {isVerifyingPassword && !isUnlocked ? (
+          <div role="status" className="flex-1 flex items-center justify-center p-6 text-sm text-slate-500">Đang kiểm tra kích hoạt trên máy này…</div>
+        ) : !isUnlocked ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-50/60 dark:bg-[#070b14] overflow-y-auto">
             <div className="w-full max-w-md bg-white dark:bg-[#0f172a] border border-[#e2e8f0] dark:border-[#1e293b] rounded-2xl shadow-xl p-6 sm:p-8 space-y-6 animate-in fade-in zoom-in-95 duration-200">
               
