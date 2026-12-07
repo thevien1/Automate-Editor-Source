@@ -1,72 +1,48 @@
-import { app, ipcMain, safeStorage } from 'electron';
+import { app, ipcMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-
-const ENDPOINT = 'https://api.svbrowser.site/api/v1/software-keys/verify';
-export function createLicenseService(deps: {
-  verify: (password: string, consume: boolean) => Promise<any>;
-  load: () => string | null;
-  save: (password: string) => void;
-}) {
-  let activeKey: string | null = null;
-  try { activeKey = deps.load(); } catch { /* no usable activation */ }
-  let pending: Promise<any> | null = null;
-  return {
-    status: () => ({ pro: Boolean(activeKey) }),
-    activate(password: unknown): Promise<any> {
-      if (pending) return pending;
-      if (typeof password !== 'string' || !password.trim() || password.length > 512) {
-        return Promise.resolve({ pro: false, error: 'Vui lòng nhập key bản quyền.' });
-      }
-      const key = password.trim();
-      if (key === activeKey) return Promise.resolve({ pro: true });
-      pending = (async () => {
-        try {
-          const check = await deps.verify(key, false);
-          if (check?.valid !== true) return { pro: false, error: 'Key không hợp lệ hoặc đã hết lượt kích hoạt.' };
-          const consumed = await deps.verify(key, true);
-          if (consumed?.valid !== true) return { pro: false, error: 'Không thể kích hoạt key. Vui lòng kiểm tra số lượt còn lại.' };
-          // Persist only after the server has accepted activation. Never retry consumption automatically.
-          activeKey = key;
-          try { deps.save(key); } catch {
-            return { pro: true, warning: 'Đã kích hoạt cho phiên này nhưng chưa lưu được trên máy. Không kích hoạt lại để tránh mất thêm lượt.' };
-          }
-          return { pro: true, remainingActivations: consumed.remainingActivations };
-        } catch {
-          return { pro: false, error: 'Chưa xác nhận được kích hoạt từ máy chủ. Kiểm tra kết nối và trạng thái key trước khi thử lại để tránh dùng thêm lượt.' };
-        } finally { pending = null; }
-      })();
-      return pending;
-    },
-  };
+const Reader = require(path.join(__dirname, '../scripts/browser-license-reader.cjs'));
+const { serverDecision } = require(path.join(__dirname, '../scripts/browser-license-policy.cjs'));
+const reader = new Reader();
+let pending: Promise<{pro: boolean}> | null = null;
+export async function hasProLicense(): Promise<boolean> { return (await browserStatus()).pro; }
+function browserStatus(): Promise<{pro: boolean}> {
+  if (pending) return pending;
+  pending = (async () => {
+    const roaming = app.getPath('appData');
+    const roots = [path.resolve(process.cwd(), '../GPMLoginGlobal-v1'), 'D:/Phần mềm/GPMLoginGlobal-v1',
+      path.join(roaming, 'sv-browser'), path.join(roaming, 'GPMLoginGlobal'),
+      path.dirname(process.execPath)];
+    const files = roots.flatMap(root => ['license.dat', 'app_data/license.dat', 'SVBrowserData/license.dat', 'GPMData/license.dat'].map(name => path.join(root, name)));
+    let hwid: string;
+    try { hwid = reader.getHWID(); } catch { return { pro: false }; }
+    for (const file of [...new Set(files)]) {
+      let stored: any;
+      try { stored = JSON.parse(reader.decryptData(fs.readFileSync(file, 'utf8').trim())); } catch { continue; }
+      if (typeof stored.key !== 'string' || !stored.key.startsWith('SV-')) continue;
+      try {
+        const query = new URLSearchParams({key: stored.key, hwid});
+        let response = await fetch('https://api.svbrowser.site/api/v1/license/check?' + query, {signal: AbortSignal.timeout(6000)});
+        if (response.status === 404) response = await fetch('https://api.svbrowser.site/api/v1/license/verify?' + query, {signal: AbortSignal.timeout(6000)});
+        const decision = serverDecision({ok: response.ok, status: response.status, data: await response.json()});
+        const type = String(decision.data?.license?.type || stored.payload?.type || '').toLowerCase();
+        if (decision.valid === true && !['trial','free'].includes(type)) return {pro: true};
+      } catch { /* Cannot confirm entitlement: do not grant packaging. */ }
+    }
+    return {pro: false};
+  })().finally(() => { pending = null; });
+  return pending;
 }
-
-async function verify(password: string, consume: boolean) {
-  const response = await fetch(ENDPOINT, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password, consume }), signal: AbortSignal.timeout(15000),
+export async function verifyBuildPassword(password: unknown): Promise<boolean> {
+  if (typeof password !== 'string' || !password.trim()) return false;
+  const response = await fetch('https://api.svbrowser.site/api/v1/software-keys/verify', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({password: password.trim(), consume: false}), signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw Error('License verification failed');
-  return response.json();
+  if (!response.ok) return false;
+  const body: any = await response.json();
+  return (body.data || body).valid === true;
 }
-let service: ReturnType<typeof createLicenseService> | undefined;
-function getService() {
-  if (!service) {
-    const file = path.join(app.getPath('userData'), 'pro-activation.bin');
-    service = createLicenseService({ verify,
-      load: () => fs.existsSync(file) && safeStorage.isEncryptionAvailable()
-        ? safeStorage.decryptString(fs.readFileSync(file)) : null,
-      save: key => {
-        if (!safeStorage.isEncryptionAvailable()) throw Error('Encryption unavailable');
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, safeStorage.encryptString(key));
-      },
-    });
-  }
-  return service;
-}
-export function hasProLicense() { return getService().status().pro; }
 export function registerLicenseHandlers() {
-  ipcMain.handle('license:status', () => getService().status());
-  ipcMain.handle('license:activate', (_, key: unknown) => getService().activate(key));
+  ipcMain.handle('license:status', () => browserStatus());
 }

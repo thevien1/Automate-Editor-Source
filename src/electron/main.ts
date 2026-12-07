@@ -1,4 +1,4 @@
-import { hasProLicense, registerLicenseHandlers } from './license';
+import { hasProLicense, registerLicenseHandlers, verifyBuildPassword } from './license';
 import { app, BrowserWindow, ipcMain, dialog, clipboard, desktopCapturer, screen, shell, nativeImage, powerSaveBlocker } from 'electron';
 import path from 'path';
 import fs from 'fs';
@@ -434,10 +434,14 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
   isPortable?: boolean;
 }) => {
   try {
-    if (!hasProLicense()) {
+    if (!await hasProLicense()) {
       return { success: false, error: 'Chỉ key PRO mới được sử dụng chức năng Build.' };
     }
     const { folderPath, exportPath, packageName, version, author, password, useLicense, note, isPortable } = data;
+    if (!await verifyBuildPassword(password)) {
+      return { success: false, error: 'Mật khẩu đóng gói không hợp lệ hoặc đã hết lượt. Vui lòng kiểm tra lại.' };
+    }
+
     if (!fs.existsSync(folderPath)) {
       return { success: false, error: 'Thư mục dự án không tồn tại: ' + folderPath };
     }

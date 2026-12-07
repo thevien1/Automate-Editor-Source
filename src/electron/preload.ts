@@ -2,7 +2,6 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
   getLicenseStatus: () => ipcRenderer.invoke('license:status'),
-  activateLicense: (key: string) => ipcRenderer.invoke('license:activate', key),
   startRecorder: (options: { port: number }) => ipcRenderer.invoke('recorder:start', options),
   stopRecorder: () => ipcRenderer.invoke('recorder:stop'),
   onRecorderStatus: (callback: (status: any) => void) => {

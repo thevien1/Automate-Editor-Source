@@ -46,29 +46,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   });
 
   // License state
-  const [showLicenseInput, setShowLicenseInput] = useState<boolean>(false);
-  const [licenseKey, setLicenseKey] = useState<string>(() => {
-    return '';
-  });
   const [licenseStatus, setLicenseStatus] = useState<'free' | 'pro'>('free');
-  const [licenseBusy, setLicenseBusy] = useState(false);
-  const [licenseMessage, setLicenseMessage] = useState('');
   useEffect(() => {
     if (isOpen) (window as any).electronAPI?.getLicenseStatus?.().then((s: any) => setLicenseStatus(s.pro ? 'pro' : 'free')).catch(() => setLicenseStatus('free'));
   }, [isOpen]);
-  const activateLicense = async () => {
-    if (licenseBusy) return;
-    setLicenseBusy(true); setLicenseMessage('Đang kiểm tra và kích hoạt key…');
-    try {
-      const result = await (window as any).electronAPI?.activateLicense?.(licenseKey);
-      if (result?.pro) {
-        setLicenseStatus('pro'); setLicenseKey('');
-        localStorage.removeItem('gpm_license_key');
-        setLicenseMessage(result.warning || 'Kích hoạt PRO thành công.');
-      } else setLicenseMessage(result?.error || 'Chưa thể xác thực key. Vui lòng thử lại.');
-    } catch { setLicenseMessage('Không thể kết nối dịch vụ bản quyền.'); }
-    finally { setLicenseBusy(false); }
-  };
 
   // AI API Keys
   const [openaiKey, setOpenaiKey] = useState<string>(() => {
@@ -262,37 +243,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               </span>
             </div>
 
-            {!showLicenseInput ? (
-              <button
-                type="button"
-                onClick={() => setShowLicenseInput(true)}
-                className="flex items-center space-x-2 px-3.5 py-1.5 bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#1e293b] hover:border-[#1677ff] rounded-lg text-xs font-semibold text-[#1e293b] dark:text-[#f1f5f9] transition-all cursor-pointer shadow-2xs active:scale-98"
-              >
-                <Key className="w-3.5 h-3.5 text-[#64748b]" />
-                <span>Enter license</span>
-              </button>
-            ) : (
-              <div className="flex items-center space-x-2 pt-1">
-                <input
-                  type="text"
-                  value={licenseKey}
-                  onChange={(e) => setLicenseKey(e.target.value)}
-                  placeholder="Paste your license key here..."
-                  className="flex-1 px-3 py-1.5 bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#1e293b] rounded-lg text-xs font-mono text-[#1e293b] dark:text-[#f1f5f9] focus:outline-none focus:border-[#1677ff]"
-                />
-                <button
-                  type="button"
-                  onClick={activateLicense}
-                  disabled={licenseBusy || !licenseKey.trim()}
-                  className="px-3 py-1.5 bg-[#1677ff] hover:bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors"
-                >
-                  {licenseBusy ? 'Đang xác thực…' : 'Kích hoạt PRO'}
-                </button>
-              </div>
-            )}
+            <p className="text-xs text-slate-500">Bản quyền được quản lý và kích hoạt trong SV Browser.</p>
+            <button type="button" onClick={() => (window as any).electronAPI?.openExternal('https://svbrowser.site/store')} className="text-xs font-semibold text-blue-600 hover:underline">Mua bản quyền PRO ↗</button>
           </div>
 
-          {licenseMessage && <p role="status" className="text-xs text-slate-600 dark:text-slate-300">{licenseMessage}</p>}
 
           {/* Section 3: AI Providers matching Image 1 */}
           <div className="bg-[#fafbfc] dark:bg-[#0a0f1d] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl p-4 space-y-3.5 shadow-2xs">

@@ -1,33 +1,12 @@
-const {test}=require('node:test');
-const assert=require('node:assert/strict');
-const fs=require('fs'),vm=require('vm'),ts=require('typescript');
-const context={exports:{},require:n=>n==='electron'?{}:require(n)};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/electron/license.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,context);
-const create=context.exports.createLicenseService;
-test('check then consume once; repeated activation and restart do not consume again',async()=>{
- const calls=[];let stored=null;
- const deps={verify:async(k,c)=>{calls.push(c);return {valid:true,remainingActivations:0}},load:()=>stored,save:k=>{stored=k}};
- const s=create(deps);
- const a=s.activate('SV-test'),b=s.activate('SV-test');
- assert.equal((await a).pro,true);await b;
- await s.activate('SV-test');
- assert.deepEqual(calls,[false,true]);
- assert.equal(create(deps).status().pro,true);
- assert.equal(stored,'SV-test');
-});
-test('invalid check never consumes or grants PRO',async()=>{
- const calls=[];const s=create({verify:async(k,c)=>{calls.push(c);return {valid:false}},load:()=>null,save:()=>assert.fail()});
- assert.equal((await s.activate('PRO')).pro,false);
- assert.deepEqual(calls,[false]);assert.equal(s.status().pro,false);
-});
-test('failed consumption or network never grants new entitlement and is not retried',async()=>{
- for(const throws of [false,true]){
- let count=0;
- const s=create({verify:async()=>{count++;if(count===1)return {valid:true};if(throws)throw Error();return {valid:false}},load:()=>null,save:()=>assert.fail()});
- assert.equal((await s.activate('test')).pro,false);assert.equal(s.status().pro,false);assert.equal(count,2);
- }
-});
-test('storage failure keeps successful activation for this session without consuming again',async()=>{
- let count=0;const s=create({verify:async()=>{count++;return {valid:true}},load:()=>null,save:()=>{throw Error()}});
- assert.equal((await s.activate('test')).pro,true);await s.activate('test');assert.equal(count,2);
-});
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=require('typescript'),path=require('path');
+function fixture(valid=true,type='monthly'){
+ const calls=[];const context={console,exports:{},__dirname:path.resolve('dist-electron'),process:{cwd:()=> 'C:/Editor',execPath:'C:/Editor/app.exe'},URLSearchParams,AbortSignal,
+ fetch:async(url,options)=>{calls.push({url,options});return {ok:true,status:200,json:async()=>({valid,license:{type}})}},
+ require:n=>n==='electron'?{app:{getPath:()=> 'C:/AppData'},ipcMain:{handle:()=>{}}}:n==='node:fs'?{readFileSync:()=> 'encrypted'}:n.endsWith('browser-license-reader.cjs')?class {getHWID(){return 'TEST-HWID'} decryptData(){return JSON.stringify({key:'SV-test',payload:{type}})}}:require(n)};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/electron/license.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,context);return {api:context.exports,calls};
+}
+test('browser entitlement uses license check, never software password activation',async()=>{const f=fixture();assert.equal(await f.api.hasProLicense(),true);assert.ok(f.calls.every(c=>c.url.includes('/license/check?')));});
+test('invalid and trial browser licenses cannot build',async()=>{for(const f of [fixture(false),fixture(true,'trial'),fixture(true,'free')])assert.equal(await f.api.hasProLicense(),false);});
+test('build password is checked without consuming activations',async()=>{const f=fixture();assert.equal(await f.api.verifyBuildPassword('SV-password'),true);const c=f.calls[0];assert.ok(c.url.endsWith('/software-keys/verify'));assert.deepEqual(JSON.parse(c.options.body),{password:'SV-password',consume:false});});
+
+

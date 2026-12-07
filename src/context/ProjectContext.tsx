@@ -553,13 +553,13 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showConfirmModal({
       title: 'Mở khóa Build với bản quyền PRO',
       subtitle: 'Đóng gói kịch bản thành ứng dụng của riêng bạn',
-      message: 'Tính năng Build dành riêng cho bản quyền PRO. Vui lòng mua bản quyền PRO để đóng gói và chia sẻ kịch bản. Nếu đã có bản quyền, hãy nhập key trong phần Cài đặt để tiếp tục.',
+      message: 'Tính năng Build dành riêng cho bản quyền PRO. Vui lòng mua bản quyền PRO tại svbrowser.site/store và kích hoạt trong SV Browser. Nếu đã kích hoạt, hãy mở SV Browser và kiểm tra lại kết nối.',
       variant: 'info',
       icon: <KeyRound className="w-6 h-6" />,
       warningNote: 'Bạn vẫn có thể tiếp tục chỉnh sửa và chạy kịch bản với phiên bản hiện tại.',
-      confirmText: 'Nhập key PRO',
+      confirmText: 'Mua bản quyền PRO',
       cancelText: 'Để sau',
-      onConfirm: () => setShowSettingsModal(true),
+      onConfirm: () => { void (window as any).electronAPI?.openExternal('https://svbrowser.site/store'); },
     });
   };
 
