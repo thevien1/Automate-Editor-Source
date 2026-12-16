@@ -31,5 +31,5 @@ export function buildMacRuntime(sourceApp:string, outputDir:string, name:string,
     execFileSync('/usr/bin/ditto',['-c','-k','--sequesterRsrc','--keepParent',appPath,zip]);
     if (!fs.statSync(zip).size) throw Error('Bộ cài Mac rỗng.');
     return {success:true,packagePath:zip,launcherPath:zip,targetDir:outputDir,appName:name};
-  } finally {fs.rmSync(stage,{recursive:true,force:true});}
+  } finally {require('original-fs').rmSync(stage,{recursive:true,force:true});}
 }
