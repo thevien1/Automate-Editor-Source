@@ -1,3 +1,4 @@
+import {runtimeMode} from '../utils/runtimeIsolation';
 import { KeyRound } from 'lucide-react';
 import { indexWorkflow } from '../utils/workflowLocation';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
@@ -573,6 +574,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const updateRequestRef = useRef<Promise<UpdateInfo | null> | null>(null);
   const notifiedUpdateVersionRef = useRef('');
   const checkAppUpdate = async (manual: boolean = false): Promise<UpdateInfo | null> => {
+    if (runtimeMode(window.location.search, Boolean(currentProject?.isPackaged))) return null;
     if (!updateRequestRef.current) {
       setIsCheckingUpdate(true);
       updateRequestRef.current = checkForAppUpdates().then(res => {
@@ -592,11 +594,14 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return res;
   };
 
-  useEffect(() => startUpdateScheduler(() => checkAppUpdate(false)), []);
+  useEffect(() => {
+    if (runtimeMode(window.location.search, Boolean(currentProject?.isPackaged))) {setShowUpdateModal(false);return;}
+    return startUpdateScheduler(() => checkAppUpdate(false));
+  }, [currentProject?.isPackaged]);
 
   useEffect(() => {
     const api = (window as any).electronAPI;
-    if (!api?.onUpdateState) return;
+    if (runtimeMode(window.location.search, Boolean(currentProject?.isPackaged)) || !api?.onUpdateState) return;
     let active = true;
     const sync = (state: any) => {
       if (!active || !state?.supported) return;
@@ -617,7 +622,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const unsubscribe = api.onUpdateState(sync);
     api.getUpdateState?.().then(sync).catch(() => {});
     return () => { active = false; unsubscribe(); };
-  }, []);
+  }, [currentProject?.isPackaged]);
 
   // Check launch args / URL query for Runtime mode
   useEffect(() => {

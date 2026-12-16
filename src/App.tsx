@@ -73,11 +73,6 @@ export const App: React.FC = () => {
           options={confirmModalState}
         />
         <SaveToast />
-        <UpdateModal
-          isOpen={showUpdateModal}
-          onClose={() => setShowUpdateModal(false)}
-          updateInfo={updateInfo}
-        />
       </div>
     );
   }

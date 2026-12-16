@@ -2,8 +2,8 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { autoUpdater } from 'electron-updater';
 
 // macOS updates require a signed app and the ZIP payload in its release.
-export function registerAppUpdater() {
-  const supported = app.isPackaged && (process.platform === 'darwin' || (process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE));
+export function registerAppUpdater(runtime = false) {
+  const supported = !runtime && app.isPackaged && (process.platform === 'darwin' || (process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE));
   let state: any = { status: 'idle', supported, percent: 0, version: app.getVersion() };
   let pending: Promise<any> | null = null;
   const publish = (next: any) => {
@@ -49,6 +49,7 @@ export function registerAppUpdater() {
     return pending;
   });
   ipcMain.handle('updater:install', async () => {
+    if (!supported) return false;
     if (state.status !== 'downloaded') return false;
     publish({ status: 'installing' });
     setImmediate(() => autoUpdater.quitAndInstall(true, true));

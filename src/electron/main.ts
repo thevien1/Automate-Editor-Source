@@ -32,11 +32,32 @@ try {
 const isInitialRuntime = process.argv.includes('--runtime') ||
   process.argv.some(a => a.toLowerCase().endsWith('.svblaunch') || a.toLowerCase().endsWith('.gpmlaunch'));
 
+// Runtime data belongs to this packaged app, never to Editor or another app.
+let runtimeDisplayName = 'SV Browser Runtime';
+if (isInitialRuntime) {
+  let identity = 'standalone-runtime';
+  try {
+    const idx = process.argv.indexOf('--package');
+    const packageFile = idx >= 0 ? process.argv[idx+1] : process.argv.find(arg => /\.(svblaunch|gpmlaunch)$/i.test(arg));
+    if (packageFile) {
+      const bundle = JSON.parse(fs.readFileSync(packageFile,'utf8'));
+      const payload = JSON.parse(Buffer.from(bundle.payload,'base64').toString('utf8'));
+      identity = String(payload.manifest?.app_id || bundle.app_id || packageFile)+'|'+String(payload.manifest?.software_code || '');
+      runtimeDisplayName = String(payload.manifest?.app_name || bundle.app_name || runtimeDisplayName);
+    }
+  } catch {}
+  const key = require('crypto').createHash('sha256').update(identity).digest('hex').slice(0,24);
+  const dataDir = path.join(app.getPath('appData'),'sv-browser-runtime','apps',key);
+  fs.mkdirSync(dataDir,{recursive:true});
+  app.setPath('userData',dataDir);
+  app.setPath('sessionData',dataDir);
+}
+
 // Set Windows AppUserModelId for Taskbar icon grouping and display:
 // Completely separate ID for Runtime so it NEVER groups with or inherits the Editor taskbar icon!
 if (isInitialRuntime) {
   if (process.platform === 'win32') app.setAppUserModelId('com.svbrowser.automate.runtime');
-  app.setName('SV Browser Automate Runtime');
+  app.setName(runtimeDisplayName);
 } else {
   if (process.platform === 'win32') app.setAppUserModelId('com.svbrowser.automateeditor');
   app.setName('SV Browser Automate Editor');
@@ -103,7 +124,7 @@ function createWindow(customArgv?: string[]): BrowserWindow {
     }
   })();
 
-  const titlePrefix = isRuntimeArg ? 'SV Browser Automate Runtime' : 'SV Browser Automate Editor';
+  const titlePrefix = isRuntimeArg ? runtimeDisplayName : 'SV Browser Automate Editor';
 
   const win = new BrowserWindow({
     width: 1280,
@@ -119,7 +140,7 @@ function createWindow(customArgv?: string[]): BrowserWindow {
       contextIsolation: true,
       backgroundThrottling: false, // Prevents pausing/throttling when unfocused or occluded by other windows
     },
-    title: `${titlePrefix} v${pkgVersion}-stable`,
+    title: isRuntimeArg ? titlePrefix : `${titlePrefix} v${pkgVersion}-stable`,
   });
 
   windowLaunchArgs.set(win.id, {
@@ -497,6 +518,8 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
 
     const app_name = packageName || info.name || 'Application';
     const app_id = info.id || 'svb_' + Date.now();
+    const runtimeAppKey = require('crypto').createHash('sha256').update(app_id+'|'+code).digest('hex').slice(0,24);
+    if (runtimeConfig) runtimeConfig = {...runtimeConfig,selectedProfileIds:[]};
     const app_version = version || info.version || '1.0.0';
     const author_info = author || info.author_info || 'SV Browser - svbrowser.com';
 
@@ -875,7 +898,7 @@ namespace SVBRunner {
             try {
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory;
 
-                string runtimeDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "sv-browser-automate-runtime");
+                string runtimeDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "sv-browser-automate-runtime", "apps", "${runtimeAppKey}");
                 Directory.CreateDirectory(runtimeDir);
                 string pkgDir = Path.Combine(runtimeDir, "packages");
                 Directory.CreateDirectory(pkgDir);
@@ -939,7 +962,7 @@ namespace SVBRunner {
                 }
 
                 if (targetExe != null && File.Exists(targetExe)) {
-                    string runtimeUserData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "sv-browser-automate-runtime");
+                    string runtimeUserData = Path.Combine(runtimeDir, "user-data");
                     ProcessStartInfo psi = new ProcessStartInfo();
                     psi.FileName = targetExe;
                     psi.Arguments = "--runtime --package \\"" + pkgPath + "\\" --user-data-dir=\\"" + runtimeUserData + "\\"";
@@ -3435,7 +3458,7 @@ if (!gotTheLock) {
   app.whenReady().then(() => {
     registerLicenseHandlers();
     registerRuntimeActivation();
-    registerAppUpdater();
+    registerAppUpdater(isInitialRuntime);
     registerActionRecorder();
     app.on('before-quit', () => { void stopExcelWorker(); });
     try {

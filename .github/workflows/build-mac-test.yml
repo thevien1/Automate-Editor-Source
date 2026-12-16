@@ -16,7 +16,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs
+      - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs
       - name: Build universal test installer without Developer ID
         run: npm run dist:mac
         env:

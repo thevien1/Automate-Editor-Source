@@ -20,6 +20,8 @@ const ACCENT_COLORS = [
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
   const {
+    screen,
+    currentProject,
     themePreference,
     setTheme,
     accentColor,
@@ -356,7 +358,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             </div>
           </div>
 
-          {/* Section 4: Version & Software Updates */}
+          {screen !== 'runtime' && !currentProject?.isPackaged && (
+
           <div className="bg-[#fafbfc] dark:bg-[#0a0f1d] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl p-4 space-y-3 shadow-2xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 text-xs font-semibold text-[#334155] dark:text-[#cbd5e1]">
@@ -444,6 +447,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             </div>
           </div>
 
+          )}
           {/* Footer Actions matching Image 1 */}
           <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-[#e2e8f0] dark:border-[#1e293b]">
             <button

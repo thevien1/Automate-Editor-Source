@@ -1,3 +1,4 @@
+import {runtimeConfigKey, packagedRuntimeDefaults} from '../../utils/runtimeIsolation';
 import {collectApplicationInputs, applicationInputValue} from '../../utils/applicationInputs';
 import { indexWorkflow, formatWorkflowLocation, WorkflowLocation } from '../../utils/workflowLocation';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -1149,7 +1150,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
   const saveConfigForCurrentProject = (customConfig?: Partial<ProjectRuntimeConfig>) => {
     if (!currentProject) return;
-    const projectKey = currentProject.folderPath || currentProject.info?.id || currentProject.info?.name;
+    const projectKey = runtimeConfigKey(currentProject);
     if (!projectKey) return;
 
     const currentCfg = getCurrentRuntimeConfig();
@@ -1183,13 +1184,17 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
   const loadConfigForProject = async (proj: any) => {
     if (!proj) return;
-    const projectKey = proj.folderPath || proj.info?.id || proj.info?.name;
+    const projectKey = runtimeConfigKey(proj);
     if (!projectKey) return;
 
     isInitialLoadingRef.current = true;
     loadedProjectKeyRef.current = projectKey;
 
-    let savedCfg: ProjectRuntimeConfig | null = proj.runtimeConfig || null;
+    let savedCfg: ProjectRuntimeConfig | null = proj.isPackaged ? null : proj.runtimeConfig || null;
+    if (proj.isPackaged) {
+      try {const saved = localStorage.getItem(`gpm_runtime_config_${projectKey}`);if(saved)savedCfg=JSON.parse(saved);} catch {}
+      if (!savedCfg) savedCfg=packagedRuntimeDefaults(proj.runtimeConfig);
+    }
 
     // 1. If not in memory, try reading from disk runtime.json directly
     if (!savedCfg && proj.folderPath && (window as any).electronAPI?.fileAction) {
@@ -1247,7 +1252,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
   useEffect(() => {
     if (isInitialLoadingRef.current) return;
     if (!currentProject) return;
-    const projectKey = currentProject.folderPath || currentProject.info?.id || currentProject.info?.name;
+    const projectKey = runtimeConfigKey(currentProject);
     if (!projectKey || loadedProjectKeyRef.current !== projectKey) return;
 
     const timer = setTimeout(() => {
@@ -8474,7 +8479,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
             <div className="w-4 h-4 rounded overflow-hidden flex items-center justify-center shadow-xs">
               <img src={runtimeLogoImg} alt="SV Browser Runtime" className="w-full h-full object-contain" />
             </div>
-            <span>{appName} 1.0.0 - SV Browser Automate Runtime v3.1.0-stable</span>
+            <span>{appName} {String((currentProject as any)?.manifest?.version || currentProject?.info?.version || '1.0.0')}</span>
           </div>
 
           <div className="flex items-center space-x-1">

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function fixture({ packaged = true, emitAvailable = true, latestVersion = '9.0.0', platform = 'win32', env = {} } = {}) {
+function fixture({ packaged = true, emitAvailable = true, latestVersion = '9.0.0', platform = 'win32', env = {}, runtime = false } = {}) {
   const handlers = {};
   const updater = new EventEmitter();
   let checks = 0, downloads = 0, installs = 0;
@@ -28,7 +28,7 @@ function fixture({ packaged = true, emitAvailable = true, latestVersion = '9.0.0
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/electron/appUpdater.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText, context);
-  context.exports.registerAppUpdater();
+  context.exports.registerAppUpdater(runtime);
   return { handlers, updater, counts: () => ({ checks, downloads, installs }) };
 }
 
@@ -84,4 +84,13 @@ test('an equal installed version is not downloaded', async () => {
   const f = fixture({ emitAvailable: false, latestVersion: '1.0.0' });
   assert.equal((await f.handlers['updater:check']()).hasUpdate, false);
   assert.equal(f.counts().downloads, 0);
+});
+
+test('standalone Runtime never checks, downloads or installs Editor updates', async () => {
+  const f = fixture({runtime:true});
+  assert.equal(f.handlers['updater:state']().supported,false);
+  assert.equal((await f.handlers['updater:check']()).unsupported,true);
+  f.updater.emit('update-downloaded',{version:'9.0.0'});
+  assert.equal(await f.handlers['updater:install'](),false);
+  assert.deepEqual(f.counts(),{checks:0,downloads:0,installs:0});
 });
