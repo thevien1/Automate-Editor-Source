@@ -1,3 +1,4 @@
+import {collectApplicationInputs, applicationInputValue} from '../../utils/applicationInputs';
 import { indexWorkflow, formatWorkflowLocation, WorkflowLocation } from '../../utils/workflowLocation';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
@@ -303,6 +304,9 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     } catch { setPasswordError('Không thể kết nối máy chủ kích hoạt.'); }
     finally { setIsVerifyingPassword(false); }
   };
+
+  const [applicationInputValues, setApplicationInputValues] = useState<Record<string,string>>({});
+  const applicationInputs = useMemo(() => collectApplicationInputs(currentProject), [currentProject?.script, currentProject?.subWorkflows]);
 
   // Step 1: Session name
   const [sessionName, setSessionName] = useState<string>(() => {
@@ -981,6 +985,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
   const loadedProjectKeyRef = useRef<string>('');
 
   const getCurrentRuntimeConfig = (): ProjectRuntimeConfig => ({
+    applicationInputValues,
     // Window & Screen
     windowSizeMode,
     autoTileWindows,
@@ -1086,6 +1091,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     setTxtMapMode(cfg.txtMapMode ?? 'one');
     setTxtSkipKeywords(cfg.txtSkipKeywords ?? 'done, trạng thái:, error, OK');
     setTxtWriteOk(cfg.txtWriteOk ?? true);
+    setApplicationInputValues(Object.fromEntries(Object.entries(cfg.applicationInputValues || {}).filter(([,value]) => typeof value === 'string')));
 
     // Session Configuration
     if (cfg.sessionName && cfg.sessionName.trim()) {
@@ -1277,6 +1283,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     txtMapMode,
     txtSkipKeywords,
     txtWriteOk,
+    applicationInputValues,
     numThreads,
     threadDelay,
     skipProxyCheck,
@@ -7055,7 +7062,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     // Set variable (type 1)
     else if (actType === 1 || actName === 'set variable') {
       const varName = act.output_variable_name || 'x';
-      const val = resolveStr(getRawVal('VALUE', ''));
+      const fromInterface = applicationInputValue(act, applicationInputValues);
+      const val = fromInterface !== undefined ? fromInterface : resolveStr(getRawVal('VALUE', ''));
       vars[varName] = val;
       vars[varName.replace(/^\$/, '')] = val;
       updateThreadLog(threadId, 'success', `✔ Set variable › ${varName} = "${val}"`);
@@ -9615,10 +9623,21 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                             </div>
                           </div>
 
-                          <div className="py-6 text-center text-[#94a3b8] space-y-1">
-                            <FolderOpen className="w-6 h-6 mx-auto opacity-50" />
-                            <div className="text-[11px]">This app does not declare custom inputs</div>
-                          </div>
+                          {applicationInputs.length > 0 ? (
+                            <div className="space-y-3 pt-2">
+                              {applicationInputs.map((input, index) => <div key={input.name} className="space-y-1">
+                                <label htmlFor={`app-input-${index}`} className="block text-[11px] text-slate-700 dark:text-slate-200">Input for ${input.name}</label>
+                                <input id={`app-input-${index}`} type="text" value={Object.prototype.hasOwnProperty.call(applicationInputValues,input.name) ? applicationInputValues[input.name] : input.defaultValue}
+                                  onChange={e => setApplicationInputValues(prev => ({...prev,[input.name]:e.target.value}))}
+                                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100" />
+                              </div>)}
+                            </div>
+                          ) : (
+                            <div className="py-6 text-center text-[#94a3b8] space-y-1">
+                              <FolderOpen className="w-6 h-6 mx-auto opacity-50" />
+                              <div className="text-[11px]">This app does not declare custom inputs</div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}

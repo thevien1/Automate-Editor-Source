@@ -87,6 +87,7 @@ export interface ProjectInfo {
 }
 
 export interface ProjectRuntimeConfig {
+  applicationInputValues?: Record<string, string>;
   // Window & Screen
   windowSizeMode?: 'percent' | 'custom';
   autoTileWindows?: boolean;
