@@ -1,8 +1,8 @@
+import {checkSoftwareCode} from './checkSoftwareCode';
 import { buildMacRuntime } from './macRuntimeApp';
-import { SOFTWARE_CODE } from './softwareProduct';
 import { packRuntimeZip, runtimeLoaderCSharp } from './singleFileRuntime';
 import { registerRuntimeActivation } from './runtimeActivation';
-import { hasProLicense, registerLicenseHandlers, verifyBuildPassword } from './license';
+import { hasProLicense, registerLicenseHandlers } from './license';
 import { app, BrowserWindow, ipcMain, dialog, clipboard, desktopCapturer, screen, shell, nativeImage, powerSaveBlocker } from 'electron';
 import path from 'path';
 import fs from 'fs';
@@ -432,7 +432,7 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
   packageName?: string;
   version?: string;
   author?: string;
-  password?: string;
+  softwareCode?: string;
   useLicense?: boolean;
   note?: string;
   isPortable?: boolean;
@@ -442,16 +442,12 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
     if (!await hasProLicense()) {
       return { success: false, error: 'Chỉ key PRO mới được sử dụng chức năng Build.' };
     }
-    const { folderPath, exportPath, packageName, version, author, password, useLicense, note, isPortable } = data;
-    const finishBuild = async (result: any) => {
-      try {
-        if (await verifyBuildPassword(password)) return result;
-      } catch { /* Never retry a consumption request automatically. */ }
-      return { success: false, error: 'Đã tạo file nhưng không thể kiểm tra lại mật khẩu. Vui lòng kiểm tra trạng thái tại https://svbrowser.site/software-keys.' };
-    };
-    if (!await verifyBuildPassword(password)) {
-      return { success: false, error: 'Vui lòng nhập đúng mật khẩu đã tạo. Nếu mã không hợp lệ hoặc hết lượt, tạo mã mới tại https://svbrowser.site/software-keys.' };
-    }
+    const { folderPath, exportPath, packageName, version, author, softwareCode, useLicense, note, isPortable } = data;
+    const code = typeof softwareCode === 'string' ? softwareCode.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9][A-Z0-9._-]{0,63}$/.test(code)) return {success:false,error:'Vui lòng nhập mã phần mềm hợp lệ, ví dụ SV-BROWSER.'};
+    const codeCheck = await checkSoftwareCode(code);
+    if (!codeCheck.valid) return {success:false,error:codeCheck.error};
+    const finishBuild = async (result: any) => result;
 
     if (!fs.existsSync(folderPath)) {
       return { success: false, error: 'Thư mục dự án không tồn tại: ' + folderPath };
@@ -508,8 +504,8 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
     const buildManifest = {
       app_id,
       app_name,
-      app_password: password || '',
-      software_code: SOFTWARE_CODE,
+      software_code: code,
+      activation_required: true,
       author_info,
       note: noteText,
       description: noteText,

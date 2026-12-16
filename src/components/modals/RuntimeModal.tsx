@@ -262,7 +262,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
   // CRITICAL: Password protection is EXCLUSIVELY for packaged applications (.svblaunch / built .exe).
   // The original project in the Editor (isPackaged !== true) must NEVER be password-protected!
-  const isPasswordRequired = !!currentProject?.isPackaged && targetPassword.length > 0;
+  const isPasswordRequired = !!currentProject?.isPackaged && (targetPassword.length > 0 || Boolean((currentProject as any)?.manifest?.software_code) || (currentProject as any)?.manifest?.activation_required === true);
   const currentProjectKey =
     currentProject?.packagePath ||
     currentProject?.folderPath ||
@@ -8522,7 +8522,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
                 <div className="space-y-1 pt-1">
                   <h2 className="text-base sm:text-lg font-bold text-[#1e293b] dark:text-[#f8fafc]">
-                    Xác thực mật khẩu
+                    Kích hoạt phần mềm
                   </h2>
                   <div className="flex items-center justify-center space-x-1.5 text-xs text-[#64748b] dark:text-[#94a3b8]">
                     <span>Kịch bản:</span>
@@ -8555,7 +8555,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
               <form onSubmit={handleUnlock} className="space-y-4 text-left">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-[#334155] dark:text-[#cbd5e1] flex items-center justify-between">
-                    <span>Mật khẩu bảo vệ (Password)</span>
+                    <span>Key kích hoạt</span>
                     {passwordError && (
                       <span className="text-red-500 text-[11px] font-medium">{passwordError}</span>
                     )}
@@ -8573,7 +8573,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                         setPasswordInput(e.target.value);
                         if (passwordError) setPasswordError('');
                       }}
-                      placeholder="Nhập mật khẩu để mở khóa kịch bản..."
+                      placeholder="Nhập key kích hoạt được cấp trên website..."
                       className={`w-full pl-9 pr-10 py-2.5 text-xs bg-slate-50 dark:bg-[#080d19] border rounded-xl text-[#1e293b] dark:text-[#f8fafc] focus:outline-none transition-all ${
                         passwordError
                           ? 'border-red-500 focus:border-red-500 ring-2 ring-red-500/20'
@@ -8615,7 +8615,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                     ) : (
                       <>
                         <Lock className="w-3.5 h-3.5" />
-                        <span>Mở khóa kịch bản</span>
+                        <span>Kích hoạt & mở ứng dụng</span>
                       </>
                     )}
                   </button>

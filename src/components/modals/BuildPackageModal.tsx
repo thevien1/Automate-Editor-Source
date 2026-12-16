@@ -24,7 +24,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
   const [appVersion, setAppVersion] = useState(() => currentProject?.info.version || '1.0.0');
   const [authorInfo, setAuthorInfo] = useState(() => currentProject?.info.author_info || 'SV Browser - svbrowser.com');
   const [note, setNote] = useState(() => currentProject?.info.description || '');
-  const [password, setPassword] = useState('');
+  const [softwareCode, setSoftwareCode] = useState('');
   
   const isPortable = true;
   const [exportPath, setExportPath] = useState(() => {
@@ -86,8 +86,8 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
       onClose();
       return;
     }
-    if (!password.trim()) {
-      setBuildResult({ success: false, error: 'Vui lòng nhập mật khẩu phần mềm. Nếu chưa có mã, hãy tạo mã mới tại svbrowser.site/software-keys.' });
+    if (!softwareCode.trim()) {
+      setBuildResult({ success: false, error: 'Vui lòng nhập mã phần mềm (softwareCode), ví dụ SV-BROWSER.' });
       return;
     }
     if (!currentProject?.folderPath) return;
@@ -121,7 +121,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
           version: appVersion.trim(),
           author: authorInfo.trim(),
           note: note.trim(),
-          password: password.trim() || undefined,
+          softwareCode: softwareCode.trim().toUpperCase(),
           useLicense: false,
           isPortable: isPortable,
         });
@@ -380,20 +380,20 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
               {/* Password protection */}
               <div className="space-y-1">
                 <label className="font-semibold text-[#1e293b] dark:text-[#f1f5f9] flex items-center justify-between">
-                  <span>Mật khẩu phần mềm (Bắt buộc)</span>
-                  <span className="text-[10px] text-[#94a3b8] font-normal">Nhập đúng mã đã tạo trên website</span>
+                  <span>Mã phần mềm (Code) — Bắt buộc</span>
+                  <span className="text-[10px] text-[#94a3b8] font-normal">Nhập Code của sản phẩm trên website</span>
                 </label>
                 <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  type="text"
+                  value={softwareCode}
+                  onChange={(e) => setSoftwareCode(e.target.value)}
                   className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#080d19] border border-[#cbd5e1] dark:border-[#1e293b] rounded-lg text-[#1e293b] dark:text-[#f1f5f9] focus:outline-none focus:border-[#1677ff]"
                   required
-                  placeholder="Nhập mã mật khẩu phần mềm đã tạo..."
+                  placeholder="Ví dụ: SV-BROWSER"
                 />
               </div>
 
-              <button type="button" className="text-xs text-blue-600 hover:underline text-left" onClick={() => (window as any).electronAPI?.openExternal('https://svbrowser.site/software-keys')}>Chưa có mã hoặc mã hết lượt? Tạo mật khẩu mới ↗</button>
+              <button type="button" className="text-xs text-blue-600 hover:underline text-left" onClick={() => (window as any).electronAPI?.openExternal('https://svbrowser.site/software-keys')}>Quản lý mã phần mềm và key kích hoạt ↗</button>
 
               {/* Buttons */}
               <div className="flex items-center justify-end space-x-2 pt-3 border-t border-[#e2e8f0] dark:border-[#1e293b]">
