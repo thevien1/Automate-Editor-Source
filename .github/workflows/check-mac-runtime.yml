@@ -1,0 +1,23 @@
+name: Check macOS runtime packaging
+on:
+  push:
+    branches: ['codex/mac-check-*']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p tsconfig.electron.json
+      - name: Prepare existing universal runtime
+        run: |
+          curl -fL https://github.com/thevien1/Automate-Editor-Source/releases/download/3.1.129/SV-Browser-Automate-Editor-3.1.129-mac-universal.zip -o mac.zip
+          ditto -x -k mac.zip test-runtime
+      - name: Check application packaging
+        run: ./node_modules/.bin/electron scripts/smoke-mac-runtime.cjs "test-runtime/SV Browser Automate Editor.app" dist-electron/macRuntimeApp.js
