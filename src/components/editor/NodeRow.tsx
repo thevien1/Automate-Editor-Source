@@ -34,6 +34,8 @@ export const NodeRow: React.FC<NodeRowProps> = ({
   isRoot = false,
 }) => {
   const {
+    currentProject,
+    setActiveWorkflowTab,
     selectedNodeId,
     selectedNodeIds = [],
     selectNode,
@@ -309,6 +311,17 @@ export const NodeRow: React.FC<NodeRowProps> = ({
   };
 
   const subtext = getSubtext();
+  let callTarget = '';
+  let callReference = '';
+  if (!isBlock && (node as ActionNode).type === 120) {
+    try {
+      const raw = (node as ActionNode).raw_input;
+      const fields = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (Array.isArray(fields)) callReference = String(fields.find((field: any) => field.Key === 'REFERENCE_FILE' || field.Key === 'WORKFLOW_NAME')?.Value || '').trim();
+      const names = Object.keys(currentProject?.subWorkflows || {});
+      callTarget = names.find(name => name === callReference) || names.find(name => name === callReference.replace(/\.gscript$/i, '')) || '';
+    } catch {}
+  }
   const displayText = node.display_text || (isBlock ? 'Block' : 'Action');
 
   // BLOCK CONTAINER (Enclosing box matching Image 1)
@@ -640,6 +653,8 @@ export const NodeRow: React.FC<NodeRowProps> = ({
           )}
         </div>
       </div>
+
+      {(node as ActionNode).type === 120 && <button type="button" draggable={false} disabled={!callTarget} title={callTarget ? 'Đến nhánh: ' + callTarget : callReference ? 'Chưa tìm thấy nhánh hoặc tên nhánh dùng biến: ' + callReference : 'Chưa chọn nhánh để gọi'} onMouseDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(callTarget)setActiveWorkflowTab(callTarget);}} className="ml-2 shrink-0 rounded-md border border-blue-200 px-2 py-1 text-[11px] font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-slate-600 dark:text-blue-300 dark:hover:bg-slate-800">Đến nhánh ↗</button>}
 
       {/* Right: Palette on hover, Delete button on hover & Step badge */}
       <div className="flex items-center space-x-1 shrink-0 ml-2">

@@ -1,3 +1,4 @@
+import { WorkflowSwitcher } from './WorkflowSwitcher';
 import React, { useState, useRef, useEffect } from 'react';
 import { useProject } from '../../context/ProjectContext';
 import { Folder, Plus, Trash2, X, FilePlus, ChevronLeft, ChevronRight } from '../common/Icons';
@@ -316,6 +317,8 @@ export const WorkflowTabs: React.FC = () => {
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         )}
+
+        <WorkflowSwitcher />
 
         {/* Right: + Button with Dropdown Menu (Positioned on the far right matching Image 1) */}
         <div className="relative shrink-0 ml-2" ref={dropdownRef}>
