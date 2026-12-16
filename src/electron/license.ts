@@ -1,3 +1,4 @@
+import { SOFTWARE_CODE, SOFTWARE_API_BASE } from './softwareProduct';
 import { app, ipcMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,15 +34,16 @@ function browserStatus(): Promise<{pro: boolean}> {
   })().finally(() => { pending = null; });
   return pending;
 }
-export async function verifyBuildPassword(password: unknown, consume = false): Promise<boolean> {
+export async function verifyBuildPassword(password: unknown): Promise<boolean> {
   if (typeof password !== 'string' || !password.trim()) return false;
-  const response = await fetch('https://api.svbrowser.site/api/v1/software-keys/verify', {
+  const response = await fetch(SOFTWARE_API_BASE+'/status', {
     method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({password: password.trim(), consume}), signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({password: password.trim(), softwareCode: SOFTWARE_CODE}), signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) return false;
+  if (response.status !== 200) return false;
   const body: any = await response.json();
-  return body.valid === true || (body.valid === undefined && body.data?.valid === true);
+  const status = body.data || body;
+  return body.success !== false && status.isActive === true && status.canActivate === true;
 }
 export function registerLicenseHandlers() {
   ipcMain.handle('license:status', () => browserStatus());

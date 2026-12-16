@@ -1,3 +1,5 @@
+import { buildMacRuntime } from './macRuntimeApp';
+import { SOFTWARE_CODE } from './softwareProduct';
 import { packRuntimeZip, runtimeLoaderCSharp } from './singleFileRuntime';
 import { registerRuntimeActivation } from './runtimeActivation';
 import { hasProLicense, registerLicenseHandlers, verifyBuildPassword } from './license';
@@ -443,7 +445,7 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
     const { folderPath, exportPath, packageName, version, author, password, useLicense, note, isPortable } = data;
     const finishBuild = async (result: any) => {
       try {
-        if (await verifyBuildPassword(password, false)) return result;
+        if (await verifyBuildPassword(password)) return result;
       } catch { /* Never retry a consumption request automatically. */ }
       return { success: false, error: 'Đã tạo file nhưng không thể kiểm tra lại mật khẩu. Vui lòng kiểm tra trạng thái tại https://svbrowser.site/software-keys.' };
     };
@@ -507,6 +509,7 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
       app_id,
       app_name,
       app_password: password || '',
+      software_code: SOFTWARE_CODE,
       author_info,
       note: noteText,
       description: noteText,
@@ -552,16 +555,11 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
       fs.mkdirSync(targetDir, { recursive: true });
     }
 
-    if (process.platform !== 'win32') {
-      const safeName = app_name.replace(/[\\/:*?"<>|]/g, '_');
-      const packagePath = path.join(targetDir, `${safeName}.svblaunch`);
-      fs.writeFileSync(packagePath, svbLaunchContent, 'utf-8');
-      if (process.platform !== 'darwin') return await finishBuild({ success: true, packagePath, targetDir, appName: app_name });
-      const launcherPath = path.join(targetDir, `${safeName}.command`);
-      fs.writeFileSync(launcherPath, macLauncher(`${safeName}.svblaunch`), { encoding: 'utf-8', mode: 0o755 });
-      fs.chmodSync(launcherPath, 0o755);
-      return await finishBuild({ success: true, packagePath, launcherPath, targetDir, appName: app_name });
+    if (process.platform === 'darwin') {
+      const sourceApp = path.dirname(path.dirname(path.dirname(process.execPath)));
+      return await finishBuild(buildMacRuntime(sourceApp, outputDir, app_name, svbLaunchContent));
     }
+    if (process.platform !== 'win32') throw Error('Nền tảng chưa hỗ trợ đóng gói ứng dụng.');
 
     // Safe helper to strip Windows hidden/readonly attributes and remove file before overwriting
     const safePrepareFile = (filePath: string) => {

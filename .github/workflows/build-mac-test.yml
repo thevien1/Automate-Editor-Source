@@ -25,6 +25,7 @@ jobs:
         run: |
           ./node_modules/.bin/electron scripts/smoke-mcp-electron.cjs "release/mac-universal/SV Browser Automate Editor.app/Contents/Resources/app.asar"
           ./node_modules/.bin/electron scripts/smoke-action-recorder.cjs
+          ./node_modules/.bin/electron scripts/smoke-mac-runtime.cjs "release/mac-universal/SV Browser Automate Editor.app"
       - uses: actions/upload-artifact@v4
         with:
           name: macOS-test-universal

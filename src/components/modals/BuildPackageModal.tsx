@@ -25,8 +25,8 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
   const [authorInfo, setAuthorInfo] = useState(() => currentProject?.info.author_info || 'SV Browser - svbrowser.com');
   const [note, setNote] = useState(() => currentProject?.info.description || '');
   const [password, setPassword] = useState('');
-  const [useEncryption, setUseEncryption] = useState(true);
-  const [isPortable, setIsPortable] = useState(true);
+  
+  const isPortable = true;
   const [exportPath, setExportPath] = useState(() => {
     if (currentProject?.folderPath) {
       return `${currentProject.folderPath.replace(/[\\/]+$/, '')}/build`;
@@ -140,7 +140,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
             onClose();
             showToast(
               'Build Package hoàn tất',
-              `Đã đóng gói ${appName} thành công. Toàn bộ mã nguồn đã được bảo mật.`
+              `Đã đóng gói ${appName} thành công. Bộ cài đã lưu vào thư mục xuất.`
             );
           }, 1400);
         } else {
@@ -394,40 +394,6 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
               </div>
 
               <button type="button" className="text-xs text-blue-600 hover:underline text-left" onClick={() => (window as any).electronAPI?.openExternal('https://svbrowser.site/software-keys')}>Chưa có mã hoặc mã hết lượt? Tạo mật khẩu mới ↗</button>
-
-              {/* Options */}
-              <div className="pt-2 border-t border-[#e2e8f0] dark:border-[#1e293b] space-y-2">
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useEncryption}
-                    onChange={(e) => setUseEncryption(e.target.checked)}
-                    className="rounded text-[#1677ff] focus:ring-0 cursor-pointer"
-                  />
-                  <span className="text-xs text-[#334155] dark:text-[#cbd5e1] font-medium">
-                    Đóng gói kịch bản (.svblaunch)
-                  </span>
-                </label>
-                <div className="text-[11px] text-[#64748b] dark:text-[#94a3b8] pl-5 leading-relaxed">
-                  Kịch bản được đóng gói vào file <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{appName}{isMac ? '.svblaunch' : '.exe'}</span>. {isPortable && !isMac ? 'Bao gồm Runtime trong EXE, không xuất mã nguồn rời.' : 'Máy nhận cần cài Editor để chạy.'}
-                </div>
-
-                <label className="flex items-center space-x-2 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    disabled={isMac}
-                    checked={isMac ? false : isPortable}
-                    onChange={(e) => setIsPortable(e.target.checked)}
-                    className="rounded text-[#1677ff] focus:ring-0 cursor-pointer"
-                  />
-                  <span className="text-xs text-[#334155] dark:text-[#cbd5e1] font-medium">
-                    {isMac ? 'macOS: sử dụng Editor đã cài để chạy Runtime' : '📦 Một file EXE độc lập (kèm Runtime)'}
-                  </span>
-                </label>
-                <div className="text-[11px] text-[#64748b] dark:text-[#94a3b8] pl-5 leading-relaxed">
-                  {isMac ? 'Cần cài Editor trên máy Mac nhận gói.' : isPortable ? 'Chỉ gửi file EXE; máy nhận không cần cài Editor. Lần mở đầu tự giải nén Runtime vào dữ liệu ứng dụng.' : 'Chế độ gói nhỏ: máy nhận cần cài Editor.'}
-                </div>
-              </div>
 
               {/* Buttons */}
               <div className="flex items-center justify-end space-x-2 pt-3 border-t border-[#e2e8f0] dark:border-[#1e293b]">
