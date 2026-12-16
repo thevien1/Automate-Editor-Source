@@ -16,3 +16,12 @@ test('entered text and explicit blank override default; unchecked variables do n
 test('malformed or unnamed nodes do not create unusable fields',()=>{
  assert.equal(collectApplicationInputs({script:script([{type:1,raw_input:'bad'},node('',true)])}).length,0);
 });
+test('input notes survive package serialization and use first nonempty note for duplicate names',()=>{
+ const a=node('fixedPassword',true);a.comment='  Nhập mật khẩu cố định\nkhi passMode = fixed  ';
+ const project={script:script([a]),subWorkflows:{}};
+ const unpacked=JSON.parse(JSON.stringify(project));
+ assert.equal(collectApplicationInputs(unpacked)[0].note,'Nhập mật khẩu cố định\nkhi passMode = fixed');
+ const blank=node('a',true);const noted=node('$a',true);noted.comment='Hướng dẫn nhập';
+ const result=collectApplicationInputs({script:script([blank,noted])});assert.equal(result.length,1);assert.equal(result[0].note,'Hướng dẫn nhập');
+ assert.equal(collectApplicationInputs({script:script([node('plain',true)])})[0].note,'');
+});

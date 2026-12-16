@@ -1,3 +1,4 @@
+import { Info as InputInfo } from 'lucide-react';
 import {runtimeConfigKey, packagedRuntimeDefaults} from '../../utils/runtimeIsolation';
 import {collectApplicationInputs, applicationInputValue} from '../../utils/applicationInputs';
 import { indexWorkflow, formatWorkflowLocation, WorkflowLocation } from '../../utils/workflowLocation';
@@ -9097,8 +9098,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                           const activeScreen = getActiveScreen();
 
                           return (
-                            <div className="bg-[#fafbfc] dark:bg-[#0f172a] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl p-4 space-y-3.5 shadow-xs">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
+                            <details open className="group bg-[#fafbfc] dark:bg-[#0f172a] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl p-4 space-y-3.5 shadow-xs">
+                              <summary className="flex items-center justify-between gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                                 <div className="flex items-center space-x-2.5">
                                   <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-950 text-[#1677ff] dark:text-[#38bdf8] flex items-center justify-center font-bold text-sm">
                                     🔲
@@ -9113,6 +9114,9 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                   </div>
                                 </div>
 
+                                <ChevronDown className="w-4 h-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+                              </summary>
+                              <div className="space-y-3.5">
                                 {/* Mode Toggle: Tỉ lệ % vs Pixels cố định */}
                                 <div className="flex items-center bg-slate-200/80 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
                                   <button
@@ -9138,7 +9142,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                     Pixel cố định (Custom)
                                   </button>
                                 </div>
-                              </div>
+
 
                               {windowSizeMode === 'percent' ? (
                                 <div className="space-y-3 pt-1">
@@ -9335,7 +9339,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                   </select>
                                 </div>
                               </div>
-                            </div>
+                              </div>
+                            </details>
                           );
                         })()}
 
@@ -9619,7 +9624,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                         {/* Input from application */}
                         <div className="bg-[#fafbfc] dark:bg-[#0f172a] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl p-4 space-y-2 shadow-xs">
                           <div className="flex items-center space-x-2">
-                            <span className="text-base">ℹ️</span>
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400"><InputInfo size={17} strokeWidth={2.5} aria-hidden="true" /></span>
                             <div>
                               <div className="font-bold text-xs text-[#1e293b] dark:text-[#f1f5f9]">
                                 Input from application
@@ -9631,7 +9636,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                           {applicationInputs.length > 0 ? (
                             <div className="space-y-3 pt-2">
                               {applicationInputs.map((input, index) => <div key={input.name} className="space-y-1">
-                                <label htmlFor={`app-input-${index}`} className="block text-[11px] text-slate-700 dark:text-slate-200">Input for ${input.name}</label>
+                                <label htmlFor={`app-input-${index}`} className="block text-[11px] text-slate-700 dark:text-slate-200">Input for ${input.name}{input.note && <span className="ml-1 whitespace-pre-line break-words font-normal text-slate-500 dark:text-slate-400">→ {input.note}</span>}</label>
                                 <input id={`app-input-${index}`} type="text" value={Object.prototype.hasOwnProperty.call(applicationInputValues,input.name) ? applicationInputValues[input.name] : input.defaultValue}
                                   onChange={e => setApplicationInputValues(prev => ({...prev,[input.name]:e.target.value}))}
                                   className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100" />

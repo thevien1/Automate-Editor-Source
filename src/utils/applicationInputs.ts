@@ -10,15 +10,16 @@ export function applicationInput(node: ActionNode) {
   const raw = fields(node);
   if (node.type !== 1 || String(raw.ALLOW_USER_INPUT).toLowerCase() !== 'true') return null;
   const name = String(node.output_variable_name || '').trim().replace(/^\$/, '');
-  return name ? { name, defaultValue: String(raw.VALUE ?? '') } : null;
+  return name ? { name, defaultValue: String(raw.VALUE ?? ''), note: String(node.comment || '').trim() } : null;
 }
 export function collectApplicationInputs(project: ProjectData | null) {
   if (!project) return [];
   const entries = [...indexWorkflow(project.script), ...Object.entries(project.subWorkflows || {}).flatMap(([name, script]) => indexWorkflow(script, name))];
-  const inputs = new Map<string, {name:string;defaultValue:string}>();
+  const inputs = new Map<string, {name:string;defaultValue:string;note:string}>();
   for (const entry of entries) {
     const input = applicationInput(entry.node as ActionNode);
     if (input && !inputs.has(input.name)) inputs.set(input.name, input);
+    else if (input?.note && !inputs.get(input.name)?.note) inputs.get(input.name)!.note = input.note;
   }
   return [...inputs.values()];
 }
