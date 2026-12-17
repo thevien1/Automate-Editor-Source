@@ -1,3 +1,5 @@
+import { RuntimeScheduleSettings } from './RuntimeScheduleSettings';
+import { RuntimeSchedule, nextScheduleTime, runInBatches } from '../../utils/runtimeSchedule';
 import { Info as InputInfo } from 'lucide-react';
 import {runtimeConfigKey, packagedRuntimeDefaults} from '../../utils/runtimeIsolation';
 import {collectApplicationInputs, applicationInputValue} from '../../utils/applicationInputs';
@@ -926,6 +928,13 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
   // Schedule configuration (Project-scoped, auto-saved to runtime.json)
   const [useSchedule, setUseSchedule] = useState<boolean>(false);
+  const [schedules, setSchedules] = useState<RuntimeSchedule[]>([]);
+  const [selectedScheduleId, setSelectedScheduleId] = useState('');
+  const [batchEnabled, setBatchEnabled] = useState(false);
+  const [batchSize, setBatchSize] = useState(10);
+  const [batchRestSeconds, setBatchRestSeconds] = useState(60);
+  const [executionNotice, setExecutionNotice] = useState('');
+  useEffect(() => () => { stopSignalRef.current = true; }, []);
 
   // Step 4: Tự động tạo Profile mới tạm thời (Clone từ Profile đã chọn) & Xoá vĩnh viễn khi xong/lỗi/stop
   const [autoCloneProfile, setAutoCloneProfile] = useState<boolean>(false);
@@ -1033,7 +1042,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     retryCount,
 
     // Schedule
-    useSchedule,
+    useSchedule, schedules, selectedScheduleId, batchEnabled, batchSize, batchRestSeconds,
 
     // Selected Profiles & Engine
     selectedProfileIds,
@@ -1118,6 +1127,12 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
     // Schedule
     setUseSchedule(cfg.useSchedule ?? false);
+    setSchedules(cfg.schedules ?? []);
+    setSelectedScheduleId(cfg.selectedScheduleId ?? '');
+    setBatchEnabled(cfg.batchEnabled ?? false);
+    setBatchSize(cfg.batchSize ?? 10);
+    setBatchRestSeconds(cfg.batchRestSeconds ?? 60);
+    setExecutionNotice('');
 
     // Selected Profiles & Engine
     setSelectedEngine(cfg.selectedEngine || 'Selenium enhanced engine');
@@ -1302,7 +1317,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     useVirtualMouse,
     restartOnError,
     retryCount,
-    useSchedule,
+    useSchedule, schedules, selectedScheduleId, batchEnabled, batchSize, batchRestSeconds,
     selectedEngine,
     selectedProvider,
     sortOrder,
@@ -1504,7 +1519,16 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     setIsExecuting(true);
     setElapsedSeconds(0);
     try {
-      await executeMultiThreadRun(retryQueue);
+      const schedule = useSchedule ? schedules.find(s => s.id === selectedScheduleId) : undefined;
+      if (useSchedule && !schedule) { window.alert('Hãy chọn lịch chạy trước khi bắt đầu.'); return; }
+      if (!schedule) await executeMultiThreadRun(retryQueue);
+      else {
+        while (!stopSignalRef.current) {
+          await waitRuntime(nextScheduleTime(schedule) - Date.now(), 'Chờ lịch chạy');
+          if (stopSignalRef.current) break;
+          await executeMultiThreadRun(null);
+        }
+      }
     } finally {
       try {
         await stopCleanupRef.current;
@@ -1513,6 +1537,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
         executionActiveRef.current = false;
         setIsStopping(false);
         setIsExecuting(false);
+        setExecutionNotice('');
         fetchProfiles();
       }
     }
@@ -1539,7 +1564,12 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     if (initial.length > 0 && selectedLogThreadId === null) {
       setSelectedLogThreadId(initial[0].id);
     }
-    await runThreadQueue(initial);
+    if (batchEnabled) {
+      await runInBatches(initial, batchSize, batchRestSeconds * 1000,
+        batch => runThreadQueue(batch), ms => waitRuntime(ms, 'Nghỉ giữa các đợt'),
+        () => stopSignalRef.current, () => {});
+      setExecutionNotice('');
+    } else await runThreadQueue(initial);
   };
 
   const prepareThreadQueue = async (): Promise<ThreadState[]> => {
@@ -1755,6 +1785,14 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     return initial;
   };
 
+  const waitRuntime = async (delay: number, label: string) => {
+    const deadline = Date.now() + delay;
+    while (!stopSignalRef.current && Date.now() < deadline) {
+      setExecutionNotice(label + ' · ' + Math.ceil((deadline - Date.now()) / 1000) + ' giây · ' + new Date(deadline).toLocaleTimeString());
+      await sleep(Math.min(200, Math.max(0, deadline - Date.now())));
+    }
+    setExecutionNotice('');
+  };
   const runThreadQueue = async (initial: ThreadState[]) => {
     const waitForSlot = async (delay: number) => {
       const deadline = Date.now() + delay;
@@ -9874,35 +9912,15 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                       </div>
                     )}
 
-                    {/* Sub-tab 3: Schedule (Image 5) */}
-                    {configMenu === 'schedule' && (
-                      <div className="space-y-3">
-                        <div className="p-3 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/50 dark:border-blue-900/30 rounded-lg text-xs text-[#1677ff] flex items-center space-x-2">
-                          <AlertTriangle className="w-4 h-4 shrink-0" />
-                          <span>Note: you need to keep the app running if scheduling</span>
-                        </div>
+                    {configMenu === 'schedule' && <RuntimeScheduleSettings
+                      enabled={useSchedule} onEnabled={setUseSchedule}
+                      schedules={schedules} onSchedules={setSchedules}
+                      selected={selectedScheduleId} onSelected={setSelectedScheduleId}
+                      batchEnabled={batchEnabled} onBatchEnabled={setBatchEnabled}
+                      batchSize={batchSize} onBatchSize={setBatchSize}
+                      restSeconds={batchRestSeconds} onRestSeconds={setBatchRestSeconds}
+                    />}
 
-                        <div className="bg-[#fafbfc] dark:bg-[#0f172a] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl p-4 space-y-3 shadow-xs">
-                          <div className="flex items-center space-x-2">
-                            <span className="text-base">📅</span>
-                            <div>
-                              <div className="font-bold text-xs text-[#1e293b] dark:text-[#f1f5f9]">Schedule</div>
-                              <div className="text-[11px] text-[#64748b]">Cron expression or specific time</div>
-                            </div>
-                          </div>
-
-                          <label className="flex items-center space-x-2 cursor-pointer pt-2">
-                            <input
-                              type="checkbox"
-                              checked={useSchedule}
-                              onChange={(e) => setUseSchedule(e.target.checked)}
-                              className="rounded text-[#1677ff]"
-                            />
-                            <span className="text-xs text-[#334155] dark:text-[#cbd5e1]">Use scheduling feature</span>
-                          </label>
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* Right Col: SUMMARY Card (Images 3, 4, 5) */}
@@ -11669,6 +11687,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                       </div>
                     </div>
 
+                    {executionNotice && <div role="status" className="text-xs rounded-lg bg-blue-50 text-blue-700 px-3 py-2">{executionNotice}</div>}
                     {/* Right action buttons: Arrange windows / Run selected again / Stop all */}
                     <div className="flex items-center space-x-2.5">
                       <button

@@ -134,6 +134,11 @@ export interface ProjectRuntimeConfig {
 
   // Schedule
   useSchedule?: boolean;
+  schedules?: import('../utils/runtimeSchedule').RuntimeSchedule[];
+  selectedScheduleId?: string;
+  batchEnabled?: boolean;
+  batchSize?: number;
+  batchRestSeconds?: number;
 
   // Selected Profiles & Engine
   selectedProfileIds?: string[];
