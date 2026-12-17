@@ -1,4 +1,4 @@
-name: Build macOS test
+name: Build macOS
 on:
   workflow_dispatch:
   push:
@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs
-      - name: Build universal test installer without Developer ID
+      - name: Build universal installer without Developer ID
         run: npm run dist:mac
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -28,11 +28,11 @@ jobs:
           ./node_modules/.bin/electron scripts/smoke-mac-runtime.cjs "release/mac-universal/SV Browser Automate Editor.app"
       - uses: actions/upload-artifact@v4
         with:
-          name: macOS-test-universal
+          name: macOS-universal
           path: release/*/mac/*
           if-no-files-found: error
           retention-days: 14
-      - name: Publish Mac test installers
+      - name: Publish macOS installers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -63,7 +63,7 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION macOS test" --notes "macOS universal test build. Unsigned / not notarized. Auto-update requires Apple Developer ID signing." --prerelease --latest=false
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION macOS" --notes "macOS universal build. Unsigned / not notarized. Auto-update requires Apple Developer ID signing."
           fi
           gh release upload "$VERSION" release/"$VERSION"/mac/* --repo "$GITHUB_REPOSITORY"
           echo "Mac installers: https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION" >> "$GITHUB_STEP_SUMMARY"

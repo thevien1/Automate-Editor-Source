@@ -5,3 +5,4 @@
 - Không ghi đè hoặc di chuyển tag đã tồn tại. Nếu phiên bản đã được dùng cho commit khác, chọn số phiên bản mới và thông báo.
 - Gom bộ cài theo `release/<version>/windows`, `portable`, `mac`. Kiểm tra checksum trước khi giao file.
 - Nút Search trước/sau cần gọn, cân đối với ô nhập (32 × 32 px, icon 20 px), tránh phóng lớn quá mức.
+- Tên workflow, artifact và Release macOS không dùng chữ test; tiêu đề Release là <version> macOS.
