@@ -1,3 +1,4 @@
+import { Clock } from 'lucide-react';
 import { RuntimeScheduleSettings } from './RuntimeScheduleSettings';
 import { RuntimeSchedule, nextScheduleTime, runInBatches } from '../../utils/runtimeSchedule';
 import { Info as InputInfo } from 'lucide-react';
@@ -11687,7 +11688,6 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                       </div>
                     </div>
 
-                    {executionNotice && <div role="status" className="text-xs rounded-lg bg-blue-50 text-blue-700 px-3 py-2">{executionNotice}</div>}
                     {/* Right action buttons: Arrange windows / Run selected again / Stop all */}
                     <div className="flex items-center space-x-2.5">
                       <button
@@ -11740,6 +11740,12 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                     </div>
                   </div>
 
+                  {executionNotice && (
+                    <div role="status" className="w-fit max-w-full flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                      <Clock className="h-4 w-4 shrink-0" />
+                      <span className="break-words">{executionNotice}</span>
+                    </div>
+                  )}
                   {/* Profile Table matching media_1789722567215.png */}
                   <div className="bg-white dark:bg-[#0f172a] border border-[#e2e8f0] dark:border-[#1e293b] rounded-xl overflow-hidden shadow-xs">
                     <table className="w-full text-left text-xs border-collapse">
