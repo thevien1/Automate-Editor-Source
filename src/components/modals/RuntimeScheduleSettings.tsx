@@ -27,7 +27,7 @@ export function RuntimeScheduleSettings(p: Props) {
     <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
       <h3 className="font-semibold">⏸ Chạy theo đợt</h3>
       <label className="flex gap-2 cursor-pointer"><input className="cursor-pointer" type="checkbox" checked={p.batchEnabled} onChange={e=>p.onBatchEnabled(e.target.checked)}/>Nghỉ giữa các đợt chạy</label>
-      {p.batchEnabled && <><div className="grid grid-cols-2 gap-3"><label>Số profile / đợt<input aria-label="Số profile mỗi đợt" className={field} type="number" min="1" value={p.batchSize} onChange={e=>p.onBatchSize(Math.max(1,Math.floor(Number(e.target.value)||1)))}/></label><fieldset><legend className="mb-1">Thời gian nghỉ</legend><div className="grid grid-cols-3 gap-2">{['Giờ', 'Phút', 'Giây'].map((label, index) => {
+      {p.batchEnabled && <><div className="grid grid-cols-4 items-end gap-2"><label>Số profile / đợt<input aria-label="Số profile mỗi đợt" className={field} type="number" min="1" value={p.batchSize} onChange={e=>p.onBatchSize(Math.max(1,Math.floor(Number(e.target.value)||1)))}/></label><fieldset className="col-span-3"><legend className="mb-1">Thời gian nghỉ</legend><div className="grid grid-cols-3 gap-2">{['Giờ', 'Phút', 'Giây'].map((label, index) => {
         const units = [3600, 60, 1];
         const values = [Math.floor(p.restSeconds / 3600), Math.floor(p.restSeconds / 60) % 60, p.restSeconds % 60];
         return <label key={label} className="text-slate-500">{label}<input aria-label={`Thời gian nghỉ - ${label}`} className={field} type="number" min="0" max={index === 0 ? undefined : 59} value={values[index]} onChange={e => {
