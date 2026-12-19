@@ -92,6 +92,8 @@ export interface ProjectRuntimeConfig {
   windowSizeMode?: 'percent' | 'custom';
   autoTileWindows?: boolean;
   tilePreset?: string;
+  tileColumns?: number;
+  tileRows?: number;
   percentWidth?: number;
   percentHeight?: number;
   windowWidth?: number;

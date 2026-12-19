@@ -1,3 +1,4 @@
+import {applyBrowserWindowBounds} from './windowBounds';
 import {findMacCompanion, safeToolName, getMacRuntimeZip, makeMacToolZip} from './crossPlatformPackage';
 import {checkSoftwareCode} from './checkSoftwareCode';
 import { buildMacRuntime } from './macRuntimeApp';
@@ -2366,40 +2367,10 @@ ipcMain.handle('automation:cdpAction', async (_, req: { port: string | number; a
     }
 
     if (action === 'setWindowBounds') {
-      const { x, y, width, height } = payload || {};
-      const page = await getPageTarget();
-      if (page && page.webSocketDebuggerUrl) {
-        // 1. Try Browser.setWindowBounds via CDP Browser target
-        try {
-          const versionInfo = await httpGet(`http://127.0.0.1:${port}/json/version`);
-          const browserWs = versionInfo?.webSocketDebuggerUrl;
-          if (browserWs) {
-            const winRes = await sendWs(browserWs, 'Browser.getWindowForTarget', { targetId: page.id }).catch(() => null);
-            const windowId = winRes?.result?.windowId;
-            if (windowId) {
-              await sendWs(browserWs, 'Browser.setWindowBounds', {
-                windowId,
-                bounds: {
-                  left: Math.round(x),
-                  top: Math.round(y),
-                  width: Math.round(width),
-                  height: Math.round(height),
-                  windowState: 'normal',
-                },
-              }).catch(() => {});
-            }
-          }
-        } catch (e) {}
-
-        // 2. Also execute JS window.moveTo and window.resizeTo
-        if (width && height) {
-          await sendWs(page.webSocketDebuggerUrl, 'Runtime.evaluate', {
-            expression: `try { window.moveTo(${Math.round(x)}, ${Math.round(y)}); window.resizeTo(${Math.round(width)}, ${Math.round(height)}); } catch(e){}`,
-          }).catch(() => {});
-        }
-        return { success: true };
-      }
-      return { success: false, error: 'No active Chrome page' };
+      const page=await getPageTarget();if(!page)return {success:false,error:'No active Chrome page'};
+      const version=await httpGet('http://127.0.0.1:'+port+'/json/version');
+      if(!version?.webSocketDebuggerUrl)return {success:false,error:'Không có Browser CDP endpoint.'};
+      return applyBrowserWindowBounds((method,params)=>sendWs(version.webSocketDebuggerUrl,method,params),page.id,payload);
     }
 
     if (action === 'evaluate') {

@@ -1,3 +1,5 @@
+import {NumberField} from '../common/NumberField';
+import {resolveTileGrid, tilePosition} from '../../utils/windowTiling';
 import { Clock } from 'lucide-react';
 import { RuntimeScheduleSettings } from './RuntimeScheduleSettings';
 import { RuntimeSchedule, nextScheduleTime, runInBatches } from '../../utils/runtimeSchedule';
@@ -335,6 +337,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
   const [tilePreset, setTilePreset] = useState<string>('auto');
   const [percentWidth, setPercentWidth] = useState<number>(50);
   const [percentHeight, setPercentHeight] = useState<number>(50);
+  const [tileColumns,setTileColumns] = useState(5);
+  const [tileRows,setTileRows] = useState(2);
 
   // Danh sách các màn hình kết nối thực tế từ Electron
   const [screenDisplays, setScreenDisplays] = useState<Array<{
@@ -385,124 +389,20 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
   };
 
   const getEffectiveGridConfig = (threadsCount: number = numThreads) => {
-    const scr = getActiveScreen();
-    const scrW = scr.workArea.width || 1920;
-    const scrH = scr.workArea.height || 1040;
-
-    let cols = 2;
-    let rows = 2;
-    let pW = percentWidth;
-    let pH = percentHeight;
-
-    if (windowSizeMode === 'percent') {
-      if (tilePreset === 'auto') {
-        const count = Math.max(1, threadsCount);
-        if (count === 1) {
-          cols = 1;
-          rows = 1;
-          pW = 100;
-          pH = 100;
-        } else if (count === 2) {
-          cols = 2;
-          rows = 1;
-          pW = 50;
-          pH = 100;
-        } else if (count <= 4) {
-          cols = 2;
-          rows = 2;
-          pW = 50;
-          pH = 50;
-        } else if (count <= 6) {
-          cols = 3;
-          rows = 2;
-          pW = 33.33;
-          pH = 50;
-        } else if (count <= 8) {
-          cols = 4;
-          rows = 2;
-          pW = 25;
-          pH = 50;
-        } else {
-          cols = Math.ceil(Math.sqrt(count));
-          rows = Math.ceil(count / cols);
-          pW = Number((100 / cols).toFixed(2));
-          pH = Number((100 / rows).toFixed(2));
-        }
-      } else if (tilePreset === '2x2') {
-        cols = 2;
-        rows = 2;
-        pW = 50;
-        pH = 50;
-      } else if (tilePreset === '3x2') {
-        cols = 3;
-        rows = 2;
-        pW = 33.33;
-        pH = 50;
-      } else if (tilePreset === '4x2') {
-        cols = 4;
-        rows = 2;
-        pW = 25;
-        pH = 50;
-      } else if (tilePreset === '2x1') {
-        cols = 2;
-        rows = 1;
-        pW = 50;
-        pH = 100;
-      } else {
-        pW = Math.max(10, Math.min(100, percentWidth));
-        pH = Math.max(10, Math.min(100, percentHeight));
-        cols = Math.max(1, Math.floor(100 / pW));
-        rows = Math.max(1, Math.floor(100 / pH));
-      }
-
-      const winW = Math.round(scrW * (pW / 100));
-      const winH = Math.round(scrH * (pH / 100));
-      return { cols, rows, winWidth: winW, winHeight: winH, percentWidth: pW, percentHeight: pH, screen: scr };
-    } else {
-      const winW = Math.max(200, windowWidth);
-      const winH = Math.max(200, windowHeight);
-      cols = Math.max(1, Math.floor(scrW / winW));
-      rows = Math.max(1, Math.floor(scrH / winH));
-      const calcPW = Math.round((winW / scrW) * 100);
-      const calcPH = Math.round((winH / scrH) * 100);
-      return { cols, rows, winWidth: winW, winHeight: winH, percentWidth: calcPW, percentHeight: calcPH, screen: scr };
-    }
+    const screen = getActiveScreen();
+    return {...resolveTileGrid(screen.workArea.width,screen.workArea.height,{
+      threads:threadsCount,mode:windowSizeMode,preset:tilePreset,percentWidth,percentHeight,
+      width:windowWidth,height:windowHeight,columns:tileColumns,rows:tileRows,
+    }),screen};
   };
-
-  const computeTilePosition = (
-    slotIndex: number,
-    screenLeft: number,
-    screenTop: number,
-    screenWidth: number,
-    screenHeight: number,
-    winWidth: number,
-    winHeight: number,
-    cols: number,
-    rows: number
-  ): { x: number; y: number; width: number; height: number } => {
-    const effectiveCols = Math.max(1, cols);
-    const effectiveRows = Math.max(1, rows);
-    const col = slotIndex % effectiveCols;
-    const row = Math.floor(slotIndex / effectiveCols) % effectiveRows;
-    const cycle = Math.floor(slotIndex / (effectiveCols * effectiveRows));
-    const offset = cycle * 20;
-
-    const x = screenLeft + col * winWidth + offset;
-    const y = screenTop + row * winHeight + offset;
-
-    return {
-      x: Math.round(x),
-      y: Math.round(y),
-      width: Math.round(winWidth),
-      height: Math.round(winHeight),
-    };
-  };
+  const computeTilePosition = tilePosition;
 
   const handleArrangeAllWindows = async () => {
     const gridConfig = getEffectiveGridConfig(numThreads);
     const activeThreads = threads.filter((t) => t.port);
     if (activeThreads.length === 0) return;
 
+    let issues=0;
     for (let idx = 0; idx < activeThreads.length; idx++) {
       const t = activeThreads[idx];
       const pos = computeTilePosition(
@@ -517,13 +417,15 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
         gridConfig.rows
       );
       if ((window as any).electronAPI?.cdpAction && t.port) {
-        await (window as any).electronAPI.cdpAction({
+        const result = await (window as any).electronAPI.cdpAction({
           port: t.port,
           action: 'setWindowBounds',
           payload: { x: pos.x, y: pos.y, width: pos.width, height: pos.height },
-        }).catch(() => {});
+        }).catch((error:any) => ({success:false,error:error.message}));
+        if(!result?.success || result.matched===false){issues++;updateThreadLog(t.id,'info','⚠ '+(result?.warning||result?.error||'Không chia được cửa sổ.'));}
       }
     }
+    showToast('Chia cửa sổ',issues ? issues+' cửa sổ chưa khớp kích thước; xem Log để biết giới hạn core/OS.' : 'Đã xếp theo lưới '+gridConfig.cols+' cột × '+gridConfig.rows+' hàng.');
   };
 
   const [useInputExcel, setUseInputExcel] = useState<boolean>(false);
@@ -1001,7 +903,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     // Window & Screen
     windowSizeMode,
     autoTileWindows,
-    tilePreset,
+    tilePreset, tileColumns, tileRows,
     percentWidth,
     percentHeight,
     windowWidth,
@@ -1077,6 +979,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     setWindowSizeMode(cfg.windowSizeMode ?? 'percent');
     setAutoTileWindows(cfg.autoTileWindows ?? true);
     setTilePreset(cfg.tilePreset ?? 'auto');
+    setTileColumns(cfg.tileColumns ?? 5);
+    setTileRows(cfg.tileRows ?? 2);
     setPercentWidth(cfg.percentWidth ?? 50);
     setPercentHeight(cfg.percentHeight ?? 50);
     setWindowWidth(cfg.windowWidth ?? 800);
@@ -1288,7 +1192,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     screenTarget,
     windowSizeMode,
     autoTileWindows,
-    tilePreset,
+    tilePreset, tileColumns, tileRows,
     percentWidth,
     percentHeight,
     useInputExcel,
@@ -3834,11 +3738,12 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
 
       // Bảo đảm vị trí và kích thước cửa sổ trên màn hình chuẩn xác qua CDP
       if ((window as any).electronAPI?.cdpAction) {
-        await (window as any).electronAPI.cdpAction({
+        const arranged = await (window as any).electronAPI.cdpAction({
           port: activePort,
           action: 'setWindowBounds',
           payload: { x: pos.x, y: pos.y, width: pos.width, height: pos.height },
-        }).catch(() => {});
+        }).catch((error:any)=>({success:false,error:error.message}));
+        if(!arranged?.success || arranged.matched===false) updateThreadLog(threadId,'info','⚠ '+(arranged?.warning||arranged?.error||'Không chia được cửa sổ.'));
       }
 
       // If Use Virtual Mouse is enabled, inject persistent virtual mouse into this Chrome thread
@@ -9196,6 +9101,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                         { id: '2x2', label: '2x2 (50% x 50%)', desc: '4 cửa sổ' },
                                         { id: '3x2', label: '3x2 (33% x 50%)', desc: '6 cửa sổ' },
                                         { id: '4x2', label: '4x2 (25% x 50%)', desc: '8 cửa sổ' },
+                                        { id: '5x2', label: '5x2 (20% x 50%)', desc: '10 cửa sổ: trên 5, dưới 5' },
+                                        { id: 'grid', label: '⚙ Số cột × hàng', desc: 'Tùy chỉnh lưới' },
                                         { id: '2x1', label: '2x1 (50% x 100%)', desc: '2 cửa sổ dọc' },
                                         { id: 'custom', label: '⚙ Tùy chỉnh %', desc: 'Tự nhập %' },
                                       ].map((p) => (
@@ -9216,17 +9123,18 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                     </div>
                                   </div>
 
+                                  {tilePreset === 'grid' && <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-700">
+                                    <label>Số cột<NumberField min={1} max={20} integer value={tileColumns} onValueChange={setTileColumns} className="ml-2 w-16 rounded border border-slate-300 bg-transparent px-2 py-1 text-center" /></label>
+                                    <label>Số hàng<NumberField min={1} max={20} integer value={tileRows} onValueChange={setTileRows} className="ml-2 w-16 rounded border border-slate-300 bg-transparent px-2 py-1 text-center" /></label>
+                                    <span className="text-slate-500">5 cột × 2 hàng = 10 cửa sổ.</span>
+                                  </div>}
+                                  {numThreads > gridConfig.cols * gridConfig.rows && <div className="text-xs text-amber-700 dark:text-amber-400">Lưới chỉ có {gridConfig.cols * gridConfig.rows} ô cho {numThreads} luồng. Tăng số hàng hoặc chọn Tự động để tránh chồng cửa sổ.</div>}
                                   {/* Custom % Inputs if tilePreset === 'custom' */}
                                   {tilePreset === 'custom' && (
                                     <div className="flex flex-wrap items-center gap-3 p-2.5 bg-white dark:bg-[#0a0f1d] border border-[#e2e8f0] dark:border-[#1e293b] rounded-lg text-xs">
                                       <div className="flex items-center space-x-1.5">
                                         <span className="text-[#64748b]">Rộng (% Width):</span>
-                                        <input
-                                          type="number"
-                                          min={10}
-                                          max={100}
-                                          value={percentWidth}
-                                          onChange={(e) => setPercentWidth(Math.max(10, Math.min(100, parseFloat(e.target.value) || 50)))}
+                                        <NumberField value={percentWidth} min={10} max={100} integer={false} onValueChange={setPercentWidth}
                                           className="w-16 px-2 py-1 text-xs bg-slate-50 dark:bg-[#0f172a] border border-[#d9d9d9] dark:border-[#1e293b] rounded text-center font-bold"
                                         />
                                         <span className="text-[#64748b]">%</span>
@@ -9234,12 +9142,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                       <span className="text-[#cbd5e1]">✕</span>
                                       <div className="flex items-center space-x-1.5">
                                         <span className="text-[#64748b]">Cao (% Height):</span>
-                                        <input
-                                          type="number"
-                                          min={10}
-                                          max={100}
-                                          value={percentHeight}
-                                          onChange={(e) => setPercentHeight(Math.max(10, Math.min(100, parseFloat(e.target.value) || 50)))}
+                                        <NumberField value={percentHeight} min={10} max={100} integer={false} onValueChange={setPercentHeight}
                                           className="w-16 px-2 py-1 text-xs bg-slate-50 dark:bg-[#0f172a] border border-[#d9d9d9] dark:border-[#1e293b] rounded text-center font-bold"
                                         />
                                         <span className="text-[#64748b]">%</span>
@@ -9278,8 +9181,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                         {/* Mini Grid representation */}
                                         <div className="flex items-center space-x-1.5 p-1 bg-white dark:bg-[#0a0f1d] border border-blue-200 dark:border-blue-900 rounded shadow-2xs">
                                           <span className="text-[9px] text-[#64748b] px-1 font-mono">Top-Left ➔</span>
-                                          <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${Math.min(4, gridConfig.cols)}, minmax(0, 1fr))` }}>
-                                            {Array.from({ length: Math.min(8, gridConfig.cols * gridConfig.rows) }).map((_, i) => (
+                                          <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${Math.min(20, gridConfig.cols)}, minmax(0, 1fr))` }}>
+                                            {Array.from({ length: Math.min(400, gridConfig.cols * gridConfig.rows) }).map((_, i) => (
                                               <div
                                                 key={i}
                                                 className={`w-5 h-3.5 rounded-[2px] text-[8px] font-bold flex items-center justify-center ${
@@ -9305,17 +9208,13 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                     Kích thước cửa sổ cố định (Pixel)
                                   </label>
                                   <div className="flex items-center space-x-2">
-                                    <input
-                                      type="number"
-                                      value={windowWidth}
-                                      onChange={(e) => setWindowWidth(parseInt(e.target.value, 10) || 800)}
+                                    <NumberField
+                                      value={windowWidth} min={200} max={16384} integer={true} onValueChange={setWindowWidth}
                                       className="w-20 px-2 py-1 text-xs bg-white dark:bg-[#0a0f1d] border border-[#d9d9d9] dark:border-[#1e293b] rounded text-center font-bold"
                                     />
                                     <span className="text-[#64748b]">x</span>
-                                    <input
-                                      type="number"
-                                      value={windowHeight}
-                                      onChange={(e) => setWindowHeight(parseInt(e.target.value, 10) || 600)}
+                                    <NumberField
+                                      value={windowHeight} min={200} max={16384} integer={true} onValueChange={setWindowHeight}
                                       className="w-20 px-2 py-1 text-xs bg-white dark:bg-[#0a0f1d] border border-[#d9d9d9] dark:border-[#1e293b] rounded text-center font-bold"
                                     />
                                     <span className="text-[11px] text-[#64748b] ml-2 font-mono">
@@ -9344,10 +9243,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                     Scale (% zoom)
                                   </label>
                                   <div className="flex items-center space-x-1.5">
-                                    <input
-                                      type="number"
-                                      value={windowScale}
-                                      onChange={(e) => setWindowScale(parseInt(e.target.value, 10) || 100)}
+                                    <NumberField
+                                      value={windowScale} min={10} max={300} integer={true} onValueChange={setWindowScale}
                                       className="w-full px-2 py-1 text-xs bg-white dark:bg-[#0a0f1d] border border-[#d9d9d9] dark:border-[#1e293b] rounded text-center font-semibold"
                                     />
                                     <span className="text-[#64748b] text-xs">%</span>

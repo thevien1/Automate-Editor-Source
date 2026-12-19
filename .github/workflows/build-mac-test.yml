@@ -16,7 +16,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs scripts/test-cross-platform-package.cjs scripts/test-branding.cjs
+      - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs scripts/test-cross-platform-package.cjs scripts/test-branding.cjs scripts/test-window-tiling.cjs
       - name: Build ARM64 installer with ad-hoc signing
         run: npm run dist:mac
         env:
