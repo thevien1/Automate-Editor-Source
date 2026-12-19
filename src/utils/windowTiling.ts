@@ -6,7 +6,8 @@ export interface TileOptions {
 const finite = (value: number | undefined, fallback: number) => Number.isFinite(value) ? Number(value) : fallback;
 const count = (value: number | undefined) => Math.max(1, Math.min(20, Math.floor(finite(value, 1))));
 export function resolveTileGrid(screenWidth: number, screenHeight: number, options: TileOptions) {
- const w=Math.max(1,finite(screenWidth,1920)), h=Math.max(1,finite(screenHeight,1040));
+ if(!Number.isFinite(screenWidth)||!Number.isFinite(screenHeight)||screenWidth<1||screenHeight<1)throw Error('Không có vùng màn hình khả dụng.');
+ const w=screenWidth,h=screenHeight;
  let cols=1,rows=1,pW=50,pH=50,winWidth=0,winHeight=0;
  if(options.mode==='custom'){
    winWidth=Math.max(200,finite(options.width,800));winHeight=Math.max(200,finite(options.height,600));
@@ -33,4 +34,8 @@ export function tilePosition(slot:number,left:number,top:number,screenWidth:numb
  const x=fillsWidth?Math.floor(column*screenWidth/c):column*width,y=fillsHeight?Math.floor(row*screenHeight/r):row*height;
  const right=fillsWidth?Math.floor((column+1)*screenWidth/c):x+width,bottom=fillsHeight?Math.floor((row+1)*screenHeight/r):y+height;
  return {x:Math.round(left+x),y:Math.round(top+y),width:Math.round(right-x),height:Math.round(bottom-y)};
+}
+
+export function selectRuntimeScreen<T extends {label:string;isPrimary?:boolean;isCurrent?:boolean}>(displays:T[],target='auto'):T|undefined{
+ return (target!=='auto'?displays.find(d=>d.label===target):undefined)||displays.find(d=>d.isCurrent)||displays.find(d=>d.isPrimary)||displays[0];
 }

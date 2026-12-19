@@ -1,0 +1,18 @@
+{
+  "numThreads": 10,
+  "threadDelay": 1,
+  "autoTileWindows": true,
+  "tilePreset": "5x2",
+  "windowSizeMode": "percent",
+  "windowScale": 100,
+  "screenTarget": "auto",
+  "screenTargetMode": "auto",
+  "selectedProfileIds": [],
+  "autoCloneProfile": false,
+  "autoGenProfilesMode": false,
+  "skipProxyCheck": true,
+  "closeBrowserOnDone": true,
+  "useVirtualMouse": false,
+  "useSchedule": false,
+  "batchEnabled": false
+}

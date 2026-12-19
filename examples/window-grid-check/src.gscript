@@ -1,0 +1,46 @@
+{
+  "before_init": {
+    "$type": "SVBAutomateEditor.Models.NormalBlockNode, SVBAutomateEditor.Models",
+    "id": "08d47a39-d549-46af-a105-e4100849e21a",
+    "display_text": "Before browser opened",
+    "comment": null,
+    "continue_on_error": false,
+    "nodes": [],
+    "expanded": true,
+    "raw_input": null
+  },
+  "main_logic": {
+    "$type": "SVBAutomateEditor.Models.NormalBlockNode, SVBAutomateEditor.Models",
+    "id": "cd2ec4ce-457b-4ebb-97dd-1bdeb455fdaf",
+    "display_text": "Main logic",
+    "comment": null,
+    "continue_on_error": false,
+    "nodes": [
+      {
+        "$type": "SVBAutomateEditor.Models.ActionNode, SVBAutomateEditor.Models",
+        "id": "2ce3159f-92dc-4b55-9ec5-139047abfc4b",
+        "type": 7,
+        "display_text": "Chờ 90 giây để kiểm tra bố cục",
+        "comment": "Chỉ chờ, không thao tác tài khoản.",
+        "element_xpath": null,
+        "output_variable_name": null,
+        "delay": "0,0",
+        "continue_on_error": false,
+        "raw_input": "[{\"Key\":\"MIN\",\"Value\":\"90000\"},{\"Key\":\"MAX\",\"Value\":\"90000\"}]"
+      }
+    ],
+    "expanded": true,
+    "raw_input": null
+  },
+  "after_quit": {
+    "$type": "SVBAutomateEditor.Models.NormalBlockNode, SVBAutomateEditor.Models",
+    "id": "d98af877-ba3d-415e-afdc-ccabeb082c9e",
+    "display_text": "After browser closed",
+    "comment": null,
+    "continue_on_error": false,
+    "nodes": [],
+    "expanded": true,
+    "raw_input": null
+  },
+  "name": "Main workflow"
+}

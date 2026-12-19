@@ -1,5 +1,5 @@
 import {NumberField} from '../common/NumberField';
-import {resolveTileGrid, tilePosition} from '../../utils/windowTiling';
+import {resolveTileGrid, tilePosition, selectRuntimeScreen} from '../../utils/windowTiling';
 import { Clock } from 'lucide-react';
 import { RuntimeScheduleSettings } from './RuntimeScheduleSettings';
 import { RuntimeSchedule, nextScheduleTime, runInBatches } from '../../utils/runtimeSchedule';
@@ -185,7 +185,7 @@ export const DEFAULT_PROJECT_RUNTIME_CONFIG: ProjectRuntimeConfig = {
   windowWidth: 800,
   windowHeight: 600,
   windowScale: 100,
-  screenTarget: 'Screen 1 • 1920x1080 (primary)',
+  screenTarget: 'auto',
 
   // Excel Input
   useInputExcel: false,
@@ -331,7 +331,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
   const [windowHeight, setWindowHeight] = useState<number>(600);
   const [windowScale, setWindowScale] = useState<number>(100);
 
-  const [screenTarget, setScreenTarget] = useState<string>('Screen 1 • 1920x1080 (primary)');
+  const [screenTarget, setScreenTarget] = useState<string>('auto');
   const [windowSizeMode, setWindowSizeMode] = useState<'percent' | 'custom'>('percent');
   const [autoTileWindows, setAutoTileWindows] = useState<boolean>(true);
   const [tilePreset, setTilePreset] = useState<string>('auto');
@@ -345,43 +345,34 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     id: number;
     index: number;
     isPrimary: boolean;
+    isCurrent?: boolean;
+    scaleFactor?: number;
     label: string;
     bounds: { x: number; y: number; width: number; height: number };
     workArea: { x: number; y: number; width: number; height: number };
   }>>([]);
 
-  useEffect(() => {
-    const fetchDisplays = async () => {
-      try {
-        if ((window as any).electronAPI?.getDisplays) {
-          const ds = await (window as any).electronAPI.getDisplays();
-          if (Array.isArray(ds) && ds.length > 0) {
-            setScreenDisplays(ds);
-            if (!ds.some((d: any) => d.label === screenTarget)) {
-              const prim = ds.find((d: any) => d.isPrimary) || ds[0];
-              if (prim) setScreenTarget(prim.label);
-            }
-          }
-        }
-      } catch (e) {}
-    };
-    fetchDisplays();
-  }, []);
+  const screenDisplaysRef=useRef<typeof screenDisplays>([]);
+  const layoutScreenRef=useRef<(typeof screenDisplays)[number]|null>(null);
+  const refreshRuntimeDisplays=async()=>{
+    try{const displays=await (window as any).electronAPI?.getDisplays?.();if(Array.isArray(displays)&&displays.length){if(JSON.stringify(screenDisplaysRef.current)!==JSON.stringify(displays)){screenDisplaysRef.current=displays;setScreenDisplays(displays);}}}
+    catch{}
+  };
+  useEffect(()=>{if(!isOpen)return;void refreshRuntimeDisplays();const timer=setInterval(()=>void refreshRuntimeDisplays(),3000);return()=>clearInterval(timer);},[isOpen]);
 
   const getActiveScreen = () => {
-    if (screenDisplays.length > 0) {
-      const found = screenDisplays.find((s) => s.label === screenTarget);
-      if (found) return found;
-      return screenDisplays[0];
-    }
-    const availW = typeof window !== 'undefined' && window.screen ? window.screen.availWidth || 1920 : 1920;
-    const availH = typeof window !== 'undefined' && window.screen ? window.screen.availHeight || 1040 : 1040;
-    const w = typeof window !== 'undefined' && window.screen ? window.screen.width || 1920 : 1920;
-    const h = typeof window !== 'undefined' && window.screen ? window.screen.height || 1080 : 1080;
+    const displays=screenDisplaysRef.current.length?screenDisplaysRef.current:screenDisplays;
+    const selected=selectRuntimeScreen(displays,screenTarget);if(selected)return selected;
+    const availW = typeof window !== 'undefined' && window.screen ? window.screen.availWidth : 0;
+    const availH = typeof window !== 'undefined' && window.screen ? window.screen.availHeight : 0;
+    const w = typeof window !== 'undefined' && window.screen ? window.screen.width : 0;
+    const h = typeof window !== 'undefined' && window.screen ? window.screen.height : 0;
+    if(!availW || !availH || !w || !h)throw Error('Chưa đọc được cấu hình màn hình hiện tại.');
     return {
       id: 1,
       index: 0,
       isPrimary: true,
+      scaleFactor: window.devicePixelRatio || 1,
       label: `Screen 1 • ${w}x${h} (primary)`,
       bounds: { x: 0, y: 0, width: w, height: h },
       workArea: { x: 0, y: 0, width: availW, height: availH },
@@ -389,7 +380,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
   };
 
   const getEffectiveGridConfig = (threadsCount: number = numThreads) => {
-    const screen = getActiveScreen();
+    const screen = layoutScreenRef.current || getActiveScreen();
     return {...resolveTileGrid(screen.workArea.width,screen.workArea.height,{
       threads:threadsCount,mode:windowSizeMode,preset:tilePreset,percentWidth,percentHeight,
       width:windowWidth,height:windowHeight,columns:tileColumns,rows:tileRows,
@@ -398,6 +389,8 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
   const computeTilePosition = tilePosition;
 
   const handleArrangeAllWindows = async () => {
+    await refreshRuntimeDisplays();
+    if(executionActiveRef.current)layoutScreenRef.current=getActiveScreen();
     const gridConfig = getEffectiveGridConfig(numThreads);
     const activeThreads = threads.filter((t) => t.port);
     if (activeThreads.length === 0) return;
@@ -910,6 +903,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     windowHeight,
     windowScale,
     screenTarget,
+    screenTargetMode: screenTarget === 'auto' ? 'auto' : 'manual',
 
     // Excel Input
     useInputExcel,
@@ -986,9 +980,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     setWindowWidth(cfg.windowWidth ?? 800);
     setWindowHeight(cfg.windowHeight ?? 600);
     setWindowScale(cfg.windowScale ?? 100);
-    if (cfg.screenTarget) {
-      setScreenTarget(cfg.screenTarget);
-    }
+    setScreenTarget(cfg.screenTargetMode === 'manual' && cfg.screenTarget ? cfg.screenTarget : 'auto');
 
     // Excel Input
     setUseInputExcel(cfg.useInputExcel ?? false);
@@ -1419,6 +1411,9 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
         }))
       : null;
     if (retryQueue?.length === 0) return;
+    await refreshRuntimeDisplays();
+    if(executionActiveRef.current)return;
+    layoutScreenRef.current=getActiveScreen();
     executionActiveRef.current = true;
     stopSignalRef.current = false;
     setIsExecuting(true);
@@ -1440,6 +1435,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
       } finally {
         stopCleanupRef.current = null;
         executionActiveRef.current = false;
+        layoutScreenRef.current=null;
         setIsStopping(false);
         setIsExecuting(false);
         setExecutionNotice('');
@@ -3406,6 +3402,9 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
           height: gridConfig.winHeight,
         };
 
+    const effectiveScale = autoTileWindows && !isHeadlessMode ? Math.max(10,Math.min(windowScale,Math.floor(Math.min((pos.width-24)/600,(pos.height-24)/400)*100))) : windowScale;
+    updateThreadLog(threadId,'info','Màn hình thực: '+gridConfig.screen.bounds.width+'×'+gridConfig.screen.bounds.height+', vùng làm việc '+gridConfig.screen.workArea.width+'×'+gridConfig.screen.workArea.height+', DPI '+(gridConfig.screen.scaleFactor||1)+'; lưới '+gridConfig.cols+'×'+gridConfig.rows+'.');
+    if(effectiveScale<windowScale)updateThreadLog(threadId,'info','Tự khớp ô màn hình: Scale '+windowScale+'% → '+effectiveScale+'% cho '+pos.width+'×'+pos.height+' px.');
     let effectiveProfileId = t.profileId || '';
     let effectiveProfileName = t.profileName || t.name;
     let createdTempProfileId = '';
@@ -3604,11 +3603,11 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
         );
         try {
           let launchRes: any = null;
-          const scaleVal = (windowScale / 100).toFixed(2);
+          const scaleVal = (effectiveScale / 100 * (gridConfig.screen.scaleFactor || 1)).toFixed(2);
           const rawProxyParam = effectiveProxy ? `&raw_proxy=${encodeURIComponent(effectiveProxy)}` : '';
           const headlessParam = effectiveHeadless ? '&headless=true' : '';
           const incognitoParam = effectiveIncognito ? '&incognito=true' : '';
-          const queryParams = `win_pos=${pos.x},${pos.y}&window_pos=${pos.x},${pos.y}&win_position=${pos.x},${pos.y}&window_position=${pos.x},${pos.y}&win_size=${pos.width},${pos.height}&window_size=${pos.width},${pos.height}&window_scale=${scaleVal}&win_scale=${scaleVal}&skip_proxy_check=${skipProxyCheck}${rawProxyParam}${headlessParam}${incognitoParam}`;
+          const queryParams = `win_pos=${pos.x},${pos.y}&window_pos=${pos.x},${pos.y}&win_position=${pos.x},${pos.y}&window_position=${pos.x},${pos.y}&win_size=${pos.width},${pos.height}&window_size=${pos.width},${pos.height}&window_scale=${scaleVal}&win_scale=${scaleVal}&window_geometry=screen&skip_proxy_check=${skipProxyCheck}${rawProxyParam}${headlessParam}${incognitoParam}`;
           const startUrls = [
             `http://127.0.0.1:8725/api/v1/profiles/${actionPath}/${effectiveProfileId}?${queryParams}`,
             `http://localhost:8725/api/v1/profiles/${actionPath}/${effectiveProfileId}?${queryParams}`,
@@ -3699,7 +3698,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
             profileName: `ChromeProfile_Thread_${threadId}_${activePort}`,
             windowSize: { width: pos.width, height: pos.height },
             windowPosition: { x: pos.x, y: pos.y },
-            scale: windowScale,
+            scale: effectiveScale * (gridConfig.screen.scaleFactor || 1),
             proxy,
           });
           if (launchRes && launchRes.success === false) {
@@ -3737,13 +3736,14 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
       updateThreadLog(threadId, 'success', `✔ Connected to Chrome (${activePort})`);
 
       // Bảo đảm vị trí và kích thước cửa sổ trên màn hình chuẩn xác qua CDP
-      if ((window as any).electronAPI?.cdpAction) {
+      if (!isHeadlessMode && (window as any).electronAPI?.cdpAction) {
         const arranged = await (window as any).electronAPI.cdpAction({
           port: activePort,
           action: 'setWindowBounds',
           payload: { x: pos.x, y: pos.y, width: pos.width, height: pos.height },
         }).catch((error:any)=>({success:false,error:error.message}));
         if(!arranged?.success || arranged.matched===false) updateThreadLog(threadId,'info','⚠ '+(arranged?.warning||arranged?.error||'Không chia được cửa sổ.'));
+        else updateThreadLog(threadId,'success','✔ Khung cửa sổ thực khớp ô: '+arranged.bounds.width+'×'+arranged.bounds.height+' tại ('+arranged.bounds.left+', '+arranged.bounds.top+').');
       }
 
       // If Use Virtual Mouse is enabled, inject persistent virtual mouse into this Chrome thread
@@ -9240,7 +9240,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                               <div className="grid grid-cols-12 gap-3 pt-2 border-t border-[#e2e8f0] dark:border-[#1e293b]">
                                 <div className="col-span-4">
                                   <label className="block text-[11px] font-semibold text-[#475569] dark:text-[#94a3b8] mb-1">
-                                    Scale (% zoom)
+                                    Scale tối đa (%) — tự giảm khi ô nhỏ
                                   </label>
                                   <div className="flex items-center space-x-1.5">
                                     <NumberField
@@ -9260,6 +9260,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                                     onChange={(e) => setScreenTarget(e.target.value)}
                                     className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#0a0f1d] border border-[#d9d9d9] dark:border-[#1e293b] rounded cursor-pointer text-[#1e293b] dark:text-[#f1f5f9]"
                                   >
+                                    <option value="auto">Tự động — {screenDisplays.find(d=>d.isCurrent)?.label || 'màn hình chứa cửa sổ Runtime'}</option>
                                     {screenDisplays.length > 0 ? (
                                       screenDisplays.map((d) => (
                                         <option key={d.id} value={d.label}>

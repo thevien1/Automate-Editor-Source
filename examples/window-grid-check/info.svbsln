@@ -1,0 +1,12 @@
+{
+  "id": "svb-window-grid-check",
+  "type": "Browser",
+  "name": "Kiểm tra chia màn hình 5x2",
+  "description": "Chỉ mở profile và chờ 90 giây; chọn 10 profile trống.",
+  "version": "1.0.0",
+  "password": null,
+  "author_info": "SV Browser",
+  "logo": null,
+  "use_license_system": false,
+  "created_at": "2026-12-19T09:01:14.728Z"
+}

@@ -100,6 +100,7 @@ export interface ProjectRuntimeConfig {
   windowHeight?: number;
   windowScale?: number;
   screenTarget?: string;
+  screenTargetMode?: 'auto' | 'manual';
 
   // Excel Input
   useInputExcel?: boolean;

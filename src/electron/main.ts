@@ -1,4 +1,4 @@
-import {applyBrowserWindowBounds} from './windowBounds';
+const {fitNativeBrowserWindow,stopWindowGeometry}=require('../scripts/window-geometry.cjs');
 import {findMacCompanion, safeToolName, getMacRuntimeZip, makeMacToolZip} from './crossPlatformPackage';
 import {checkSoftwareCode} from './checkSoftwareCode';
 import { buildMacRuntime } from './macRuntimeApp';
@@ -2169,14 +2169,17 @@ ipcMain.handle('automation:launchMultiThreads', async (_, req: {
 });
 
 // Get all connected displays & resolutions for window arrangement
-ipcMain.handle('system:getDisplays', async () => {
+ipcMain.handle('system:getDisplays', async (event) => {
   try {
     const displays = screen.getAllDisplays();
     const primary = screen.getPrimaryDisplay();
+    const target=BrowserWindow.fromWebContents(event.sender);
+    const current=target?screen.getDisplayMatching(target.getBounds()):primary;
     return displays.map((d, idx) => ({
       id: d.id,
       index: idx,
       isPrimary: d.id === primary.id,
+      isCurrent: d.id === current.id,
       label: `Screen ${idx + 1} • ${d.bounds.width}x${d.bounds.height}${d.id === primary.id ? ' (primary)' : ''}`,
       bounds: d.bounds,
       workArea: d.workArea,
@@ -2370,7 +2373,9 @@ ipcMain.handle('automation:cdpAction', async (_, req: { port: string | number; a
       const page=await getPageTarget();if(!page)return {success:false,error:'No active Chrome page'};
       const version=await httpGet('http://127.0.0.1:'+port+'/json/version');
       if(!version?.webSocketDebuggerUrl)return {success:false,error:'Không có Browser CDP endpoint.'};
-      return applyBrowserWindowBounds((method,params)=>sendWs(version.webSocketDebuggerUrl,method,params),page.id,payload);
+      try {return await fitNativeBrowserWindow(async(method:string,params:any)=>{
+        const response=await sendWs(version.webSocketDebuggerUrl,method,params);if(!response.success)throw Error(response.error);return response.result;
+      },page.id,payload);}catch(error:any){return {success:false,error:error.message};}
     }
 
     if (action === 'evaluate') {
@@ -3454,7 +3459,7 @@ if (!gotTheLock) {
     registerRuntimeActivation();
     registerAppUpdater(isInitialRuntime);
     registerActionRecorder();
-    app.on('before-quit', () => { void stopExcelWorker(); });
+    app.on('before-quit', () => { void stopExcelWorker(); stopWindowGeometry(); });
     try {
       startSkillServer(8775, (actionData) => {
         // Tự động điền các action nodes vào cửa sổ Editor đang mở
