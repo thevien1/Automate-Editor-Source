@@ -1,6 +1,6 @@
 # Kiểm tra lưới 5×2
 
-1. Cài Editor 3.1.145 trở lên và SV Browser/GPM 1.0.88 trở lên.
+1. Cài Editor 3.1.146 trở lên và SV Browser/GPM 1.0.89 trở lên.
 2. Dừng phiên cũ và đóng các profile đang mở. Scale cửa sổ chỉ áp dụng khi khởi động trình duyệt.
 3. Trong Editor, mở project tại thư mục này (info.svbsln). Kịch bản chỉ chờ 90 giây, không thao tác tài khoản.
 4. Chọn Worker = 10, bật Auto Tile Grid, chọn 5×2 và màn hình “Tự động”. Scale 100% là giới hạn tối đa; phần mềm tự giảm nếu ô nhỏ.
