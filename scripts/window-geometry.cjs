@@ -33,27 +33,37 @@ function winRequest(data){return new Promise((resolve,reject)=>{
  const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error('Native window timeout'));},15000);pending.set(id,{resolve,reject,timer});worker.stdin.write(JSON.stringify({id,...data})+'\n');
  });}
 async function macRead(pid,handle,hint){
- const source=`ObjC.import('Foundation');ObjC.import('CoreGraphics');var list=$.CGWindowListCopyWindowInfo(0,0),a=[];function num(d,k){return Number(ObjC.unwrap(d.objectForKey(k)));}for(var i=0;i<$.CFArrayGetCount(list);i++){var d=ObjC.castRefToObject($.CFArrayGetValueAtIndex(list,i));if(num(d,'kCGWindowOwnerPID')!==${pid}||num(d,'kCGWindowLayer')!==0)continue;var r=d.objectForKey('kCGWindowBounds');var w={handle:String(num(d,'kCGWindowNumber')),x:num(r,'X'),y:num(r,'Y'),width:num(r,'Width'),height:num(r,'Height')};if(w.width>100&&w.height>100${handle?`&&w.handle==='${Number(handle)}'`:''})a.push(w);}var hint=${JSON.stringify(hint||{})};function distance(w){return Math.abs(w.width-(hint.width||w.width))+Math.abs(w.height-(hint.height||w.height))+Math.abs(w.x-(hint.left??w.x))+Math.abs(w.y-(hint.top??w.y));}a.sort(function(x,y){return distance(x)-distance(y);});if(!a.length)throw Error('No native Mac browser window');JSON.stringify(a[0]);`;
+ const source=`ObjC.import('Foundation');ObjC.import('CoreGraphics');var list=$.CGWindowListCopyWindowInfo(0,0),a=[];function num(d,k){return Number(ObjC.unwrap(d.objectForKey(k)));}for(var i=0;i<$.CFArrayGetCount(list);i++){var d=ObjC.castRefToObject($.CFArrayGetValueAtIndex(list,i));if(num(d,'kCGWindowOwnerPID')!==${pid}||num(d,'kCGWindowLayer')!==0)continue;var r=d.objectForKey('kCGWindowBounds');var w={handle:String(num(d,'kCGWindowNumber')),x:num(r,'X'),y:num(r,'Y'),width:num(r,'Width'),height:num(r,'Height'),onScreen:Boolean(ObjC.unwrap(d.objectForKey('kCGWindowIsOnscreen')))};if(w.width>100&&w.height>100${handle?`&&w.handle==='${Number(handle)}'`:''})a.push(w);}var hint=${JSON.stringify(hint||{})};function distance(w){return Math.abs(w.width-(hint.width||w.width))+Math.abs(w.height-(hint.height||w.height))+Math.abs(w.x-(hint.left??w.x))+Math.abs(w.y-(hint.top??w.y));}a.sort(function(x,y){return distance(x)-distance(y);});if(!a.length)throw Error('No native Mac browser window');JSON.stringify(a[0]);`;
  const {stdout}=await promisify(execFile)('/usr/bin/osascript',['-l','JavaScript','-e',source],{timeout:5000});return JSON.parse(stdout.trim());}
+async function macActivate(pid){
+ const source=`ObjC.import('AppKit');var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});if(!app)throw Error('Browser process not registered with macOS');app.unhide;var accepted=app.activateWithOptions(3);JSON.stringify({accepted:Boolean(accepted)});`;
+ await promisify(execFile)('/usr/bin/osascript',['-l','JavaScript','-e',source],{timeout:5000});
+}
 function hostScreen(){try{return require('electron').screen;}catch{return null;}}
 function matches(a,b){return ['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<=2);}
 async function fitNativeBrowserWindow(send,targetId,desired){
  if(![desired.x,desired.y,desired.width,desired.height].every(Number.isFinite)||desired.width<1||desired.height<1)throw Error('Invalid screen rectangle');
  const info=await send('Browser.getWindowForTarget',{targetId});const windowId=info.windowId;if(windowId===undefined)throw Error('No browser window');if(info.bounds?.windowState&&info.bounds.windowState!=='normal')await send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});
  const processes=await send('SystemInfo.getProcessInfo');const pid=Number(processes.processInfo.find(p=>p.type==='browser')?.id);if(!Number.isInteger(pid)||pid<=0)throw Error('No browser PID');
- let actual;
+ let actual,activationError;
  if(process.platform==='win32'){
   const screen=hostScreen();const rectangle=screen?.dipToScreenRect?screen.dipToScreenRect(null,desired):desired;
   const native=await winRequest({action:'set',pid,...rectangle});actual=screen?.screenToDipRect?screen.screenToDipRect(null,{x:native.x,y:native.y,width:native.width,height:native.height}):native;
  }else if(process.platform==='darwin'){
+  // A correct frame can belong to a hidden app or another Space. Restore native visibility too.
+  const reveal=async()=>{try{await macActivate(pid);}catch(error){activationError=error.message;}try{await send('Target.activateTarget',{targetId});}catch(error){activationError=activationError||error.message;}};
+  await reveal();await new Promise(r=>setTimeout(r,150));
   actual=await macRead(pid,undefined,info.bounds);const handle=actual.handle;
   for(let i=0;i<4&&!matches(actual,desired);i++){
    const {bounds}=await send('Browser.getWindowBounds',{windowId});const rx=bounds.width/actual.width,ry=bounds.height/actual.height;
    await send('Browser.setWindowBounds',{windowId,bounds:{left:Math.round(bounds.left+(desired.x-actual.x)*rx),top:Math.round(bounds.top+(desired.y-actual.y)*ry),width:Math.round(desired.width*rx),height:Math.round(desired.height*ry)}});
    await new Promise(r=>setTimeout(r,120));actual=await macRead(pid,handle);
   }
+  if(!actual.onScreen){await reveal();await new Promise(r=>setTimeout(r,250));actual=await macRead(pid,handle);}
  }else throw Error('Native window layout supports Windows and macOS');
- return {success:true,matched:matches(actual,desired),bounds:{left:actual.x,top:actual.y,width:actual.width,height:actual.height},warning:matches(actual,desired)?undefined:`Core/OS giữ cửa sổ ${actual.width}×${actual.height}, ô màn hình cần ${desired.width}×${desired.height}. Chọn ít cột/hàng hơn hoặc màn hình có vùng làm việc lớn hơn; Chromium không chấp nhận ô nhỏ này.`};
+ const visible=process.platform==='darwin'?actual.onScreen:undefined;
+ const warning=visible===false?'Chrome đã kết nối nhưng cửa sổ vẫn đang ẩn hoặc nằm trên Space khác của macOS. Kiểm tra Mission Control/Spaces và thử mở lại profile.'+(activationError?' '+activationError:''):matches(actual,desired)?undefined:`Core/OS giữ cửa sổ ${actual.width}×${actual.height}, ô màn hình cần ${desired.width}×${desired.height}. Chọn ít cột/hàng hơn hoặc màn hình có vùng làm việc lớn hơn; Chromium không chấp nhận ô nhỏ này.`;
+ return {success:visible!==false,matched:matches(actual,desired),visible,bounds:{left:actual.x,top:actual.y,width:actual.width,height:actual.height},warning};
 }
 function fitWindowScale(scale,width,height){const current=Number.isFinite(+scale)&&+scale>0?+scale:1;return Math.max(0.1,Math.min(current,Math.floor(Math.min((width-24)/600,(height-24)/400)*100)/100));}
 module.exports={fitNativeBrowserWindow,fitWindowScale,stopWindowGeometry};

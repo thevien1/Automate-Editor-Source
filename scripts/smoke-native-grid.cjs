@@ -19,7 +19,17 @@ app.whenReady().then(async()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'
    assert.ok(checked.matched || checked.warning?.includes('Chromium'));
    console.log('Mac 5x2 size constraint check:',JSON.stringify({requested:small,result:checked}));
   }
-  const result=await fitNativeBrowserWindow(send,page.targetId,desired);assert.equal(result.matched,true,JSON.stringify({index,scale,desired,result}));boxes.push(result.bounds);
+  if(process.platform==='darwin'&&index===0){
+   const {windowId}=await send('Browser.getWindowForTarget',{targetId:page.targetId});
+   await send('Browser.setWindowBounds',{windowId,bounds:{windowState:'minimized'}});
+   const {processInfo}=await send('SystemInfo.getProcessInfo'),pid=Number(processInfo.find(p=>p.type==='browser').id);
+   const source=`ObjC.import('AppKit');var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});app.hide;`;
+   require('child_process').execFileSync('/usr/bin/osascript',['-l','JavaScript','-e',source]);await delay(200);
+   const query=`ObjC.import('AppKit');var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});JSON.stringify({hidden:Boolean(app.isHidden)});`;
+   const state=JSON.parse(require('child_process').execFileSync('/usr/bin/osascript',['-l','JavaScript','-e',query],{encoding:'utf8'}));assert.equal(state.hidden,true,'Regression requires a truly hidden Chrome app');
+   console.log('Mac regression: browser deliberately minimized and app hidden before layout.');
+  }
+  const result=await fitNativeBrowserWindow(send,page.targetId,desired);assert.equal(result.success,true,JSON.stringify(result));if(process.platform==='darwin')assert.equal(result.visible,true,'Chrome window must be on-screen, not only have the correct dimensions');assert.equal(result.matched,true,JSON.stringify({index,scale,desired,result}));boxes.push(result.bounds);
   for(const previous of boxes.slice(0,-1)){const current=result.bounds,x=Math.min(previous.left+previous.width,current.left+current.width)-Math.max(previous.left,current.left),y=Math.min(previous.top+previous.height,current.top+current.height)-Math.max(previous.top,current.top);assert.ok(x<=2||y<=2,'Native browser windows overlap');}
   console.log(JSON.stringify({index:index+1,display:{width:area.width,height:area.height,dpi:display.scaleFactor},scale,actual:result.bounds}));
  }

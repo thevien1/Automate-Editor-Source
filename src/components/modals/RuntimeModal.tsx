@@ -3752,7 +3752,7 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
             return;
           }
         }
-        else updateThreadLog(threadId,'success','✔ Khung cửa sổ thực khớp ô: '+arranged.bounds.width+'×'+arranged.bounds.height+' tại ('+arranged.bounds.left+', '+arranged.bounds.top+').');
+        else updateThreadLog(threadId,'success','✔ '+(arranged.visible===true?'Chrome đã hiện trên màn hình. ':'')+'Khung cửa sổ thực khớp ô: '+arranged.bounds.width+'×'+arranged.bounds.height+' tại ('+arranged.bounds.left+', '+arranged.bounds.top+').');
       }
 
       // If Use Virtual Mouse is enabled, inject persistent virtual mouse into this Chrome thread
