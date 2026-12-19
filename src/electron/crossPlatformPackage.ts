@@ -45,8 +45,8 @@ export async function getMacRuntimeZip(version: string, cacheDir: string): Promi
     const expected = fs.readFileSync(receipt,'utf8').trim();const bytes = fs.readFileSync(cached);
     if (/^[a-f0-9]{64}$/.test(expected) && crypto.createHash('sha256').update(bytes).digest('hex') === expected) return bytes;
   } catch {}
-  const response = await fetch(`https://api.github.com/repos/thevien1/Automate-Editor-Source/releases/tags/${version}`, {headers:{'User-Agent':'SV-Browser-Editor','Accept':'application/vnd.github+json'},signal:AbortSignal.timeout(30000)});
-  if (!response.ok) throw Error(`Chưa lấy được Runtime macOS ${version} (HTTP ${response.status}). Chờ bản Mac phát hành rồi thử lại.`);
+  const response = await fetch(`https://api.github.com/repos/thevien1/Automate-Editor-Source/releases/tags/${version}?cache=${Date.now()}`, {headers:{'User-Agent':'SV-Browser-Editor','Accept':'application/vnd.github+json','Cache-Control':'no-cache'},signal:AbortSignal.timeout(30000)});
+  if (!response.ok) throw Error(response.status===404 ? `Runtime macOS ${version} chưa được phát hành. Cài Editor mới có đủ bộ Windows và Mac rồi đóng gói lại.` : `Không kiểm tra được Runtime macOS ${version} (HTTP ${response.status}). Kiểm tra kết nối rồi thử lại.`);
   const release: any = await response.json();
   const asset = release.assets?.find((a: any) => a.name === name);
   if (!asset || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || '')) throw Error('Runtime macOS chưa có file ZIP hoặc checksum hợp lệ.');

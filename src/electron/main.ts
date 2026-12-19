@@ -467,6 +467,7 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
   isPortable?: boolean;
 }) => {
   let buildStaging: string | undefined;
+  let macTemplate: Buffer | undefined;
   try {
     if (!await hasProLicense()) {
       return { success: false, error: 'Chỉ key PRO mới được sử dụng chức năng Build.' };
@@ -484,7 +485,7 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
       const portablePath = path.join(output,name + '.svblaunch');
       fs.writeFileSync(portablePath,content);
       if (process.platform === 'win32') {
-        const template = await getMacRuntimeZip(app.getVersion(),path.join(app.getPath('userData'),'mac-runtime-cache'));
+        const template = macTemplate || await getMacRuntimeZip(app.getVersion(),path.join(app.getPath('userData'),'mac-runtime-cache'));
         const macPath = path.join(output,name + '-mac-arm64.zip');
         fs.writeFileSync(macPath,makeMacToolZip(template,name,content));
         return {...result,portablePath,macPath};
@@ -603,6 +604,9 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
       return await finishBuild(buildMacRuntime(sourceApp, outputDir, app_name, svbLaunchContent));
     }
     if (process.platform !== 'win32') throw Error('Nền tảng chưa hỗ trợ đóng gói ứng dụng.');
+    // Require the exact matching Mac runtime before compiling or overwriting Windows output.
+    macTemplate=await getMacRuntimeZip(app.getVersion(),path.join(app.getPath('userData'),'mac-runtime-cache'));
+
 
     // Safe helper to strip Windows hidden/readonly attributes and remove file before overwriting
     const safePrepareFile = (filePath: string) => {
