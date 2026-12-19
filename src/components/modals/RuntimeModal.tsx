@@ -3742,7 +3742,16 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
           action: 'setWindowBounds',
           payload: { x: pos.x, y: pos.y, width: pos.width, height: pos.height },
         }).catch((error:any)=>({success:false,error:error.message}));
-        if(!arranged?.success || arranged.matched===false) updateThreadLog(threadId,'info','⚠ '+(arranged?.warning||arranged?.error||'Không chia được cửa sổ.'));
+        if(!arranged?.success || arranged.matched===false) {
+          const message=arranged?.warning||arranged?.error||'Không chia được cửa sổ.';
+          updateThreadLog(threadId,autoTileWindows?'error':'info','⚠ '+message);
+          if(autoTileWindows){
+            setThreadStatus(threadId,'error');
+            if(effectiveProfileId) await stopProfileApi(effectiveProfileId);
+            else await (window as any).electronAPI.cdpAction({port:activePort,action:'closeAllTab',payload:{}}).catch(()=>{});
+            return;
+          }
+        }
         else updateThreadLog(threadId,'success','✔ Khung cửa sổ thực khớp ô: '+arranged.bounds.width+'×'+arranged.bounds.height+' tại ('+arranged.bounds.left+', '+arranged.bounds.top+').');
       }
 

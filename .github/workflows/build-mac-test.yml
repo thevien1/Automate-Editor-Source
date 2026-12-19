@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs scripts/test-cross-platform-package.cjs scripts/test-branding.cjs scripts/test-window-tiling.cjs
-      - name: Verify ten real Chromium windows on current display
+      - name: Verify native Chromium grid and platform size limits
         run: ./node_modules/.bin/electron scripts/smoke-native-grid.cjs
       - name: Build ARM64 installer with ad-hoc signing
         run: npm run dist:mac

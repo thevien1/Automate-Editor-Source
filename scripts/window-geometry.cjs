@@ -32,8 +32,8 @@ function winRequest(data){return new Promise((resolve,reject)=>{
  if(!worker){worker=spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(ps,'utf16le').toString('base64')],{stdio:['pipe','pipe','ignore'],windowsHide:true});buffer='';worker.stdout.setEncoding('utf8');worker.stdout.on('data',chunk=>{buffer+=chunk;let n;while((n=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,n);buffer=buffer.slice(n+1);try{const result=JSON.parse(line),p=pending.get(result.id);if(p){clearTimeout(p.timer);pending.delete(result.id);result.success?p.resolve(result.value):p.reject(Error(result.error));}}catch{}}});worker.on('error',stopWindowGeometry);worker.on('exit',()=>{worker=undefined;for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Window helper exited'));}pending.clear();});}
  const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error('Native window timeout'));},15000);pending.set(id,{resolve,reject,timer});worker.stdin.write(JSON.stringify({id,...data})+'\n');
  });}
-async function macRead(pid,handle){
- const source=`ObjC.import('Foundation');ObjC.import('CoreGraphics');var list=$.CGWindowListCopyWindowInfo(0,0),a=[];function num(d,k){return Number(ObjC.unwrap(d.objectForKey(k)));}for(var i=0;i<$.CFArrayGetCount(list);i++){var d=ObjC.castRefToObject($.CFArrayGetValueAtIndex(list,i));if(num(d,'kCGWindowOwnerPID')!==${pid}||num(d,'kCGWindowLayer')!==0)continue;var r=d.objectForKey('kCGWindowBounds');var w={handle:String(num(d,'kCGWindowNumber')),x:num(r,'X'),y:num(r,'Y'),width:num(r,'Width'),height:num(r,'Height')};if(w.width>100&&w.height>100${handle?`&&w.handle==='${Number(handle)}'`:''})a.push(w);}a.sort(function(x,y){return y.width*y.height-x.width*x.height;});if(!a.length)throw Error('No native Mac browser window');JSON.stringify(a[0]);`;
+async function macRead(pid,handle,hint){
+ const source=`ObjC.import('Foundation');ObjC.import('CoreGraphics');var list=$.CGWindowListCopyWindowInfo(0,0),a=[];function num(d,k){return Number(ObjC.unwrap(d.objectForKey(k)));}for(var i=0;i<$.CFArrayGetCount(list);i++){var d=ObjC.castRefToObject($.CFArrayGetValueAtIndex(list,i));if(num(d,'kCGWindowOwnerPID')!==${pid}||num(d,'kCGWindowLayer')!==0)continue;var r=d.objectForKey('kCGWindowBounds');var w={handle:String(num(d,'kCGWindowNumber')),x:num(r,'X'),y:num(r,'Y'),width:num(r,'Width'),height:num(r,'Height')};if(w.width>100&&w.height>100${handle?`&&w.handle==='${Number(handle)}'`:''})a.push(w);}var hint=${JSON.stringify(hint||{})};function distance(w){return Math.abs(w.width-(hint.width||w.width))+Math.abs(w.height-(hint.height||w.height))+Math.abs(w.x-(hint.left??w.x))+Math.abs(w.y-(hint.top??w.y));}a.sort(function(x,y){return distance(x)-distance(y);});if(!a.length)throw Error('No native Mac browser window');JSON.stringify(a[0]);`;
  const {stdout}=await promisify(execFile)('/usr/bin/osascript',['-l','JavaScript','-e',source],{timeout:5000});return JSON.parse(stdout.trim());}
 function hostScreen(){try{return require('electron').screen;}catch{return null;}}
 function matches(a,b){return ['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<=2);}
@@ -46,14 +46,14 @@ async function fitNativeBrowserWindow(send,targetId,desired){
   const screen=hostScreen();const rectangle=screen?.dipToScreenRect?screen.dipToScreenRect(null,desired):desired;
   const native=await winRequest({action:'set',pid,...rectangle});actual=screen?.screenToDipRect?screen.screenToDipRect(null,{x:native.x,y:native.y,width:native.width,height:native.height}):native;
  }else if(process.platform==='darwin'){
-  actual=await macRead(pid);const handle=actual.handle;
+  actual=await macRead(pid,undefined,info.bounds);const handle=actual.handle;
   for(let i=0;i<4&&!matches(actual,desired);i++){
    const {bounds}=await send('Browser.getWindowBounds',{windowId});const rx=bounds.width/actual.width,ry=bounds.height/actual.height;
    await send('Browser.setWindowBounds',{windowId,bounds:{left:Math.round(bounds.left+(desired.x-actual.x)*rx),top:Math.round(bounds.top+(desired.y-actual.y)*ry),width:Math.round(desired.width*rx),height:Math.round(desired.height*ry)}});
    await new Promise(r=>setTimeout(r,120));actual=await macRead(pid,handle);
   }
  }else throw Error('Native window layout supports Windows and macOS');
- return {success:true,matched:matches(actual,desired),bounds:{left:actual.x,top:actual.y,width:actual.width,height:actual.height},warning:matches(actual,desired)?undefined:`Core/OS giữ cửa sổ ${actual.width}×${actual.height}, ô màn hình cần ${desired.width}×${desired.height}. Đóng profile và chạy lại để áp dụng Scale tự động.`};
+ return {success:true,matched:matches(actual,desired),bounds:{left:actual.x,top:actual.y,width:actual.width,height:actual.height},warning:matches(actual,desired)?undefined:`Core/OS giữ cửa sổ ${actual.width}×${actual.height}, ô màn hình cần ${desired.width}×${desired.height}. Chọn ít cột/hàng hơn hoặc màn hình có vùng làm việc lớn hơn; Chromium không chấp nhận ô nhỏ này.`};
 }
 function fitWindowScale(scale,width,height){const current=Number.isFinite(+scale)&&+scale>0?+scale:1;return Math.max(0.1,Math.min(current,Math.floor(Math.min((width-24)/600,(height-24)/400)*100)/100));}
 module.exports={fitNativeBrowserWindow,fitWindowScale,stopWindowGeometry};
