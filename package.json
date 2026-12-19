@@ -1,6 +1,6 @@
 {
   "name": "sv-browser-automate-editor",
-  "version": "3.1.140",
+  "version": "3.1.141",
   "description": "SV Browser Automate Editor - Visual workflow editor",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -50,8 +50,8 @@
     "bytenode": "^1.6.0",
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
-    "electron": "^31.0.2",
-    "electron-builder": "^24.13.3",
+    "electron": "44.3.0",
+    "electron-builder": "26.15.3",
     "javascript-obfuscator": "^5.7.0",
     "postcss": "^8.4.38",
     "rollup-plugin-obfuscator": "^1.1.0",
