@@ -248,6 +248,7 @@ export const DEFAULT_PROJECT_RUNTIME_CONFIG: ProjectRuntimeConfig = {
 };
 
 export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, fullWindow = false }) => {
+  const isMacOS = (window as any).electronAPI?.platform === 'darwin';
   const { currentProject, updateRuntimeConfig, saveProject, openProjectByPath, showToast } = useProject();
 
   // Wizard Step: 1 = Select app, 2 = Configure, 3 = Profile, 4 = Tạo Profile mới (Clone & Ephemeral), 5 = Running
@@ -3402,9 +3403,10 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
           height: gridConfig.winHeight,
         };
 
-    const effectiveScale = autoTileWindows && !isHeadlessMode ? Math.max(10,Math.min(windowScale,Math.floor(Math.min((pos.width-24)/600,(pos.height-24)/400)*100))) : windowScale;
+    const effectiveScale = isMacOS && !isHeadlessMode ? 100 : autoTileWindows && !isHeadlessMode ? Math.max(10,Math.min(windowScale,Math.floor(Math.min((pos.width-24)/600,(pos.height-24)/400)*100))) : windowScale;
     updateThreadLog(threadId,'info','Màn hình thực: '+gridConfig.screen.bounds.width+'×'+gridConfig.screen.bounds.height+', vùng làm việc '+gridConfig.screen.workArea.width+'×'+gridConfig.screen.workArea.height+', DPI '+(gridConfig.screen.scaleFactor||1)+'; lưới '+gridConfig.cols+'×'+gridConfig.rows+'.');
-    if(effectiveScale<windowScale)updateThreadLog(threadId,'info','Tự khớp ô màn hình: Scale '+windowScale+'% → '+effectiveScale+'% cho '+pos.width+'×'+pos.height+' px.');
+    if(isMacOS&&!isHeadlessMode)updateThreadLog(threadId,'info','macOS: giữ Scale Retina hệ thống; không ép Scale giao diện khi đổi 4×2/5×2.');
+    if(!isMacOS&&effectiveScale<windowScale)updateThreadLog(threadId,'info','Tự khớp ô màn hình: Scale '+windowScale+'% → '+effectiveScale+'% cho '+pos.width+'×'+pos.height+' px.');
     let effectiveProfileId = t.profileId || '';
     let effectiveProfileName = t.profileName || t.name;
     let createdTempProfileId = '';
@@ -9249,15 +9251,15 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
                               <div className="grid grid-cols-12 gap-3 pt-2 border-t border-[#e2e8f0] dark:border-[#1e293b]">
                                 <div className="col-span-4">
                                   <label className="block text-[11px] font-semibold text-[#475569] dark:text-[#94a3b8] mb-1">
-                                    Scale tối đa (%) — tự giảm khi ô nhỏ
+                                    {isMacOS ? 'Scale macOS' : 'Scale tối đa (%) — tự giảm khi ô nhỏ'}
                                   </label>
-                                  <div className="flex items-center space-x-1.5">
+                                  {isMacOS ? <div className="py-1.5 text-xs text-blue-600">Retina hệ thống (tự động)</div> : <div className="flex items-center space-x-1.5">
                                     <NumberField
                                       value={windowScale} min={10} max={300} integer={true} onValueChange={setWindowScale}
                                       className="w-full px-2 py-1 text-xs bg-white dark:bg-[#0a0f1d] border border-[#d9d9d9] dark:border-[#1e293b] rounded text-center font-semibold"
                                     />
                                     <span className="text-[#64748b] text-xs">%</span>
-                                  </div>
+                                  </div>}
                                 </div>
 
                                 <div className="col-span-8">

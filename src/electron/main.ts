@@ -1989,7 +1989,7 @@ const launchChrome = (
     args.push('--start-maximized');
   }
 
-  if (scale && scale !== 100) {
+  if (process.platform !== 'darwin' && scale && scale !== 100) {
     args.push(`--force-device-scale-factor=${scale / 100}`);
   }
 
