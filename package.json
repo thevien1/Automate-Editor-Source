@@ -1,6 +1,6 @@
 {
   "name": "sv-browser-automate-editor",
-  "version": "3.1.139",
+  "version": "3.1.140",
   "description": "SV Browser Automate Editor - Visual workflow editor",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -13,7 +13,7 @@
     "build:electron": "tsc -p tsconfig.electron.json && javascript-obfuscator dist-electron/main.js --output dist-electron/main.js --compact true --control-flow-flattening true --string-array true --string-array-encoding base64",
     "dist:win": "node scripts/prepare-build.js && npm run build && npm run build:electron && electron-builder --win && node scripts/collect-release.cjs",
     "dist:win:nobump": "node scripts/prepare-build.js --no-bump && npm run build && npm run build:electron && electron-builder --win && node scripts/collect-release.cjs",
-    "dist:mac": "node scripts/prepare-build.js --no-bump --platform=mac && npm run build && npm run build:electron && electron-builder --mac --publish never && node scripts/collect-release.cjs --mac",
+    "dist:mac": "node scripts/prepare-build.js --no-bump --platform=mac && npm run build && npm run build:electron && electron-builder --mac --arm64 --publish never && node scripts/collect-release.cjs --mac",
     "release:collect": "node scripts/collect-release.cjs",
     "skill:server": "tsc -p tsconfig.electron.json && node scripts/skillServer.js",
     "test:mcp": "tsc -p tsconfig.electron.json && node --test scripts/test-mcp-server.cjs"
@@ -101,25 +101,27 @@
         {
           "target": "dmg",
           "arch": [
-            "universal"
+            "arm64"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "universal"
+            "arm64"
           ]
         }
       ],
       "artifactName": "SV-Browser-Automate-Editor-${version}-mac-${arch}.${ext}",
       "icon": "public/runtime_icon.png",
       "category": "public.app-category.developer-tools",
-      "hardenedRuntime": true,
+      "hardenedRuntime": false,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
         "NSScreenCaptureUsageDescription": "SV Browser uses screen capture for image matching in workflows."
-      }
+      },
+      "identity": "-",
+      "notarize": false
     },
     "fileAssociations": [
       {

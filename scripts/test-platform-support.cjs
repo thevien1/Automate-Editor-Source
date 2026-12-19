@@ -29,10 +29,14 @@ test('Mac launcher quotes package names including shell metacharacters', () => {
   assert.ok(script.includes('open -b com.svbrowser.automateeditor "$SCRIPT_DIR"/'));
   assert.ok(!script.includes('--args')); // Send open-file even when the app is already running.
 });
-test('Mac packaging includes both installer and updater payload with universal arch', () => {
+test('Mac packaging includes ARM64 installer and updater payload with requested signing settings', () => {
   const pkg = require('../package.json');
   assert.deepEqual(pkg.build.mac.target.map(t => t.target), ['dmg', 'zip']);
-  assert.ok(pkg.build.mac.target.every(t => t.arch.includes('universal')));
+  assert.ok(pkg.build.mac.target.every(t => t.arch.includes('arm64')));
+  assert.equal(pkg.build.mac.identity, '-');
+  assert.equal(pkg.build.mac.hardenedRuntime, false);
+  assert.equal(pkg.build.mac.notarize, false);
+  assert.ok(pkg.scripts['dist:mac'].includes('--mac --arm64'));
   assert.ok(pkg.build.extraResources.some(r => r.to === 'scripts' && r.filter.includes('*.py')));
 });
 

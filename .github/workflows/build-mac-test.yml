@@ -17,18 +17,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs
-      - name: Build universal installer without Developer ID
+      - name: Build ARM64 installer with ad-hoc signing
         run: npm run dist:mac
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Check packaged MCP and recorder on macOS
         run: |
-          ./node_modules/.bin/electron scripts/smoke-mcp-electron.cjs "release/mac-universal/SV Browser Automate Editor.app/Contents/Resources/app.asar"
+          ./node_modules/.bin/electron scripts/smoke-mcp-electron.cjs "release/mac-arm64/SV Browser Automate Editor.app/Contents/Resources/app.asar"
           ./node_modules/.bin/electron scripts/smoke-action-recorder.cjs
-          ./node_modules/.bin/electron scripts/smoke-mac-runtime.cjs "release/mac-universal/SV Browser Automate Editor.app"
+          ./node_modules/.bin/electron scripts/smoke-mac-runtime.cjs "release/mac-arm64/SV Browser Automate Editor.app"
       - uses: actions/upload-artifact@v4
         with:
-          name: macOS-universal
+          name: macOS-arm64
           path: release/*/mac/*
           if-no-files-found: error
           retention-days: 14
@@ -63,7 +63,7 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION macOS" --notes "macOS universal build. Unsigned / not notarized. Auto-update requires Apple Developer ID signing."
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION macOS" --notes "macOS ARM64 build for Apple Silicon. Ad-hoc signed, hardened runtime disabled, not notarized. Auto-update requires Apple Developer ID signing."
           fi
           gh release upload "$VERSION" release/"$VERSION"/mac/* --repo "$GITHUB_REPOSITORY"
           echo "Mac installers: https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION" >> "$GITHUB_STEP_SUMMARY"
