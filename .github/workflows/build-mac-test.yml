@@ -16,7 +16,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs
+      - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs scripts/test-cross-platform-package.cjs
       - name: Build ARM64 installer with ad-hoc signing
         run: npm run dist:mac
         env:
@@ -25,6 +25,8 @@ jobs:
         run: node scripts/verify-mac-editor.cjs "release/mac-arm64/SV Browser Automate Editor.app"
       - name: Start actual packaged Editor on native Apple Silicon
         run: node scripts/smoke-mac-editor.cjs "release/mac-arm64/SV Browser Automate Editor.app"
+      - name: Verify Windows-compatible Mac ZIP and companion Runtime launch
+        run: node scripts/smoke-cross-platform-mac.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

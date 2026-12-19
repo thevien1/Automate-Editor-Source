@@ -1,3 +1,4 @@
+import {findMacCompanion, safeToolName, getMacRuntimeZip, makeMacToolZip} from './crossPlatformPackage';
 import {checkSoftwareCode} from './checkSoftwareCode';
 import { buildMacRuntime } from './macRuntimeApp';
 import { packRuntimeZip, runtimeLoaderCSharp } from './singleFileRuntime';
@@ -27,6 +28,12 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 try {
   powerSaveBlocker.start('prevent-app-suspension');
 } catch (e) {}
+
+// A Windows-created Mac ZIP keeps the signed app untouched and its workflow beside it.
+if (process.platform === 'darwin' && !process.argv.includes('--runtime')) {
+  const companion = findMacCompanion(process.execPath);
+  if (companion) process.argv.push('--runtime', '--package', companion);
+}
 
 // Detect if this instance is running in runtime mode (e.g. running standalone built .exe or --runtime)
 const isInitialRuntime = process.argv.includes('--runtime') ||
@@ -468,7 +475,21 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
     if (!/^[A-Z0-9][A-Z0-9._-]{0,63}$/.test(code)) return {success:false,error:'Vui lòng nhập mã phần mềm hợp lệ, ví dụ SV-BROWSER.'};
     const codeCheck = await checkSoftwareCode(code);
     if (!codeCheck.valid) return {success:false,error:codeCheck.error};
-    const finishBuild = async (result: any) => result;
+    let exportCompanion: {name:string;content:string;output:string} | undefined;
+    const finishBuild = async (result: any) => {
+      if (!result.success || !exportCompanion) return result;
+      const {name,content,output} = exportCompanion;
+      fs.mkdirSync(output,{recursive:true});
+      const portablePath = path.join(output,name + '.svblaunch');
+      fs.writeFileSync(portablePath,content);
+      if (process.platform === 'win32') {
+        const template = await getMacRuntimeZip(app.getVersion(),path.join(app.getPath('userData'),'mac-runtime-cache'));
+        const macPath = path.join(output,name + '-mac-arm64.zip');
+        fs.writeFileSync(macPath,makeMacToolZip(template,name,content));
+        return {...result,portablePath,macPath};
+      }
+      return {...result,portablePath};
+    };
 
     if (!fs.existsSync(folderPath)) {
       return { success: false, error: 'Thư mục dự án không tồn tại: ' + folderPath };
@@ -565,6 +586,8 @@ ipcMain.handle('fs:buildPackage', async (_, data: {
       checksum: Buffer.from(app_id + app_name).toString('hex'),
       payload: encodedPayload,
     }, null, 2);
+
+    exportCompanion = {name:safeToolName(app_name),content:svbLaunchContent,output:exportPath || path.join(folderPath,'build')};
 
     // Determine target directory
     const outputDir = exportPath ? exportPath : path.join(folderPath, 'build');

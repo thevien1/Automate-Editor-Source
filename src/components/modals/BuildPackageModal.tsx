@@ -42,6 +42,8 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
     packagePath?: string;
     launcherPath?: string;
     targetDir?: string;
+    portablePath?: string;
+    macPath?: string;
     error?: string;
   } | null>(null);
 
@@ -140,7 +142,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
             onClose();
             showToast(
               'Build Package hoàn tất',
-              `Đã đóng gói ${appName} thành công. Bộ cài đã lưu vào thư mục xuất.`
+              `Đã xuất các gói chạy vào thư mục build: Windows, macOS và .svblaunch.`
             );
           }, 1400);
         } else {
@@ -177,7 +179,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
   const handleRunRuntimeNow = () => {
     if (buildResult?.packagePath) {
       onClose();
-      openProjectByPath(buildResult.packagePath, appName);
+      openProjectByPath(buildResult.portablePath || buildResult.packagePath, appName);
       setScreen('runtime');
     }
   };
@@ -253,7 +255,7 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
                 <div>
                   <div className="font-bold text-sm">Đóng gói hoàn tất thành công!</div>
                   <div className="text-xs text-emerald-700 dark:text-emerald-300 mt-1">
-                    {isMac ? 'Đã tạo gói .svblaunch và trình mở .command. Cài SV Browser Automate Editor trên Mac, sau đó mở gói để chạy Runtime.' : 'Đã tạo file khởi chạy .exe và gói .svblaunch.'}
+                    {isMac ? 'Đã tạo app macOS độc lập và gói .svblaunch.' : 'Đã tạo Windows .exe, macOS ARM64 .zip và gói .svblaunch.'}
                   </div>
                 </div>
               </div>
@@ -275,6 +277,8 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
                 </div>
               </div>
 
+              {buildResult.macPath && <div className="text-xs break-all">macOS: {buildResult.macPath}</div>}
+              {buildResult.portablePath && <div className="text-xs break-all">Gói dùng với Editor: {buildResult.portablePath}</div>}
               <div className="flex items-center justify-end space-x-2.5 pt-2 border-t border-[#e2e8f0] dark:border-[#1e293b]">
                 <button
                   onClick={handleOpenFolder}
@@ -377,6 +381,10 @@ export const BuildPackageModal: React.FC<BuildPackageModalProps> = ({ isOpen, on
                 </div>
               </div>
 
+              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-700">
+                {isMac ? 'Xuất app macOS độc lập (.zip) và gói .svblaunch.' : 'Một lần build: Windows (.exe), macOS Apple Silicon (.zip), và .svblaunch. Lần đầu cần mạng để tải Runtime Mac cùng phiên bản.'}
+                <div className="mt-1">Gói Mac: giải nén toàn bộ, giữ app và .svblaunch cạnh nhau. Không cần cài Editor trên máy nhận.</div>
+              </div>
               {/* Password protection */}
               <div className="space-y-1">
                 <label className="font-semibold text-[#1e293b] dark:text-[#f1f5f9] flex items-center justify-between">

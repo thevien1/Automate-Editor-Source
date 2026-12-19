@@ -18,7 +18,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),os=require(
   let ready=false;
   for(let i=0;i<40;i++){
    const reply=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Renderer timeout')),5000);socket.once('message',data=>{clearTimeout(timer);resolve(JSON.parse(data));});});
-   socket.send(JSON.stringify({id:i+1,method:'Runtime.evaluate',params:{expression:"Boolean(window.electronAPI && document.getElementById('root')?.children.length && document.body.innerText.includes('Project'))",returnByValue:true}}));
+   socket.send(JSON.stringify({id:i+1,method:'Runtime.evaluate',params:{expression:`Boolean(window.electronAPI && document.getElementById('root')?.children.length && document.body.innerText.includes('${process.env.SVB_EXPECT_RUNTIME ? 'Runtime' : 'Project'}'))`,returnByValue:true}}));
    const result=await reply;if(result.result?.result?.value){ready=true;break;}await new Promise(r=>setTimeout(r,500));
   }
   assert.ok(ready,'Packaged Editor UI or preload failed: '+errors);
