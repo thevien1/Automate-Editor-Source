@@ -464,7 +464,7 @@ export const HttpMailProps: React.FC<ActionPropsCommon> = ({
 
         <div>
           <label className="block text-[11px] font-medium text-[#475569] dark:text-[#94a3b8] mb-1.5">
-            Email sent to contains
+            Người gửi chứa (From)
           </label>
           <VariableInput
             value={getRawVal('FROM_CONTAINS')}
@@ -473,6 +473,12 @@ export const HttpMailProps: React.FC<ActionPropsCommon> = ({
           />
         </div>
 
+        <div className="space-y-2 rounded-lg border border-blue-100 p-2">
+          <div className="text-[11px] text-blue-600">Lọc đúng thư mới nhất; điền email đang xác minh vào Nội dung chứa nếu nhiều tài khoản dùng chung hộp thư.</div>
+          {[
+            ['SUBJECT_CONTAINS','Tiêu đề chứa',''],['BODY_CONTAINS','Nội dung chứa',''],['MAX_AGE_MINUTES','Tuổi thư tối đa (phút)','1440'],['WAIT_SECONDS','Chờ thư mới (giây)','30'],['MAILBOX','Thư mục IMAP','INBOX'],
+          ].map(([key,label,fallback])=><div key={key}><label className="block text-[11px] mb-1">{label}</label><VariableInput value={getRawVal(key,fallback)} onChange={value=>handleRawInputByKey(key,value)} placeholder={fallback}/></div>)}
+        </div>
         <div>
           <label className="block text-[11px] font-medium text-[#475569] dark:text-[#94a3b8] mb-1.5">
             Code type

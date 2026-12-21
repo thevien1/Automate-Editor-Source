@@ -13,10 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
-      - run: node --test scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs scripts/test-cross-platform-package.cjs scripts/test-branding.cjs scripts/test-window-tiling.cjs
+      - run: node --test scripts/test-mail-code.cjs scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs scripts/test-cross-platform-package.cjs scripts/test-branding.cjs scripts/test-window-tiling.cjs
       - name: Verify native Chromium grid and platform size limits
         run: ./node_modules/.bin/electron scripts/smoke-native-grid.cjs
       - name: Build ARM64 installer with ad-hoc signing
@@ -37,6 +37,7 @@ jobs:
           if-no-files-found: ignore
       - name: Check packaged MCP and recorder on macOS
         run: |
+          ./node_modules/.bin/electron scripts/smoke-mail-code.cjs "release/mac-arm64/SV Browser Automate Editor.app/Contents/Resources/app.asar"
           ./node_modules/.bin/electron scripts/smoke-mcp-electron.cjs "release/mac-arm64/SV Browser Automate Editor.app/Contents/Resources/app.asar"
           ./node_modules/.bin/electron scripts/smoke-action-recorder.cjs
           ./node_modules/.bin/electron scripts/smoke-mac-runtime.cjs "release/mac-arm64/SV Browser Automate Editor.app"

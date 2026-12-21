@@ -1,6 +1,6 @@
 {
   "name": "sv-browser-automate-editor",
-  "version": "3.1.150",
+  "version": "3.1.151",
   "description": "SV Browser Automate Editor - Visual workflow editor",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -34,7 +34,10 @@
     "bytenode": "^1.6.0",
     "clsx": "^2.1.1",
     "electron-updater": "^6.6.2",
+    "imapflow": "2.15.1",
+    "jsdom": "31.3.0",
     "lucide-react": "^1.16.0",
+    "mailparser": "3.15.7",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.3.0",

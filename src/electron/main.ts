@@ -1,3 +1,4 @@
+import { registerMailCodeHandlers } from './mailCode';
 const {fitNativeBrowserWindow,stopWindowGeometry}=require('../scripts/window-geometry.cjs');
 import {findMacCompanion, safeToolName, getMacRuntimeZip, makeMacToolZip} from './crossPlatformPackage';
 import {checkSoftwareCode} from './checkSoftwareCode';
@@ -3463,7 +3464,8 @@ if (!gotTheLock) {
     registerRuntimeActivation();
     registerAppUpdater(isInitialRuntime);
     registerActionRecorder();
-    app.on('before-quit', () => { void stopExcelWorker(); stopWindowGeometry(); });
+    const stopMailReads=registerMailCodeHandlers(ipcMain);
+    app.on('before-quit', () => { stopMailReads(); void stopExcelWorker(); stopWindowGeometry(); });
     try {
       startSkillServer(8775, (actionData) => {
         // Tự động điền các action nodes vào cửa sổ Editor đang mở

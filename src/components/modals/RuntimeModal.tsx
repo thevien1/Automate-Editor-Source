@@ -1,3 +1,4 @@
+import { runMailCodeAction } from '../../utils/mailCodeAction';
 import {NumberField} from '../common/NumberField';
 import {resolveTileGrid, tilePosition, selectRuntimeScreen} from '../../utils/windowTiling';
 import { Clock } from 'lucide-react';
@@ -6981,25 +6982,17 @@ export const RuntimeModal: React.FC<RuntimeModalProps> = ({ isOpen, onClose, ful
     }
       await sleep(150);
     }
-    // Read mail code (type 35)
+    // Read mail code (type 35): shared real IMAP implementation, never reuse old output.
     else if (actType === 35 || actName === 'read mail code') {
-      const email = resolveStr(getRawVal('USERNAME', '')).trim();
-      const server = resolveStr(getRawVal('MAIL_SERVER', 'imap.gmail.com'));
-      const rawVar = act.output_variable_name || 'otp';
-      const varName = rawVar.startsWith('$') ? rawVar : `$${rawVar}`;
-      const cleanName = varName.replace(/^\$/, '');
-
-      if (!email) {
-        const failRes = await handleActionFailure('Read mail code', 'Email is empty');
-        if (failRes === 'ERROR_STOP') return 'ERROR_STOP';
-      } else {
-        updateThreadLog(threadId, 'info', `▶ Read mail code from ${email} (${server})...`, 'Read mail code');
-        const otpCode = vars[varName] || vars[cleanName] || '839201';
-        vars[varName] = otpCode;
-        vars[cleanName] = otpCode;
-        updateThreadLog(threadId, 'success', `✔ Read mail code › Retrieved OTP (${varName} = "${otpCode}")`);
+      const email=resolveStr(getRawVal('USERNAME','')).trim();
+      updateThreadLog(threadId,'info','▶ Read mail code from '+email+' (IMAP)...','Read mail code');
+      try {
+        const result=await runMailCodeAction(vars,act.output_variable_name||'otp',(key,fallback='')=>resolveStr(getRawVal(key,fallback)),()=>stopSignalRef.current);
+        updateThreadLog(threadId,'success','✔ Read mail code › UID '+result.uid+' | '+result.receivedAt+' | '+(act.output_variable_name||'otp')+' = "'+result.code+'"');
+      }catch(error:any){
+        if(stopSignalRef.current)return 'STOP';
+        const failure=await handleActionFailure('Read mail code',error.message);if(failure==='ERROR_STOP')return 'ERROR_STOP';
       }
-      await sleep(150);
     }
     // Read outlook (OAuth2) (type 80)
     else if (actType === 80 || actName.includes('read outlook')) {

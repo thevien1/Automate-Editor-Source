@@ -1,3 +1,4 @@
+import { runMailCodeAction } from '../../utils/mailCodeAction';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Play, Square, FlaskConical, Copy, Trash2, Check } from '../common/Icons';
 import { useProject } from '../../context/ProjectContext';
@@ -3497,27 +3498,16 @@ export const TestModal: React.FC<TestModalProps> = ({ isOpen, onClose }) => {
           }
           await sleep(40);
         } else if (actType === 35 || actName === 'read mail code') {
-          const email = resolveVars(getRawInputValue(act.raw_input, 'USERNAME', ''), vars).trim();
-          const server = resolveVars(getRawInputValue(act.raw_input, 'MAIL_SERVER', 'imap.gmail.com'), vars);
-          const rawVar = act.output_variable_name || 'otp';
-          const varName = rawVar.startsWith('$') ? rawVar : `$${rawVar}`;
-          const cleanName = varName.replace(/^\$/, '');
-
-          if (!email) {
-            if (act.continue_on_error) {
-              addLog('info', `⚠ Read mail code › Email is empty (Skipped)`);
-            } else {
-              addLog('error', `✕ Read mail code failed: Email is empty`);
-            }
-          } else {
-            addLog('info', `▶ Read mail code from ${email} (${server})...`);
-            const otpCode = vars[varName] || vars[cleanName] || '839201';
-            vars[varName] = otpCode;
-            vars[cleanName] = otpCode;
-            addLog('success', `✔ Read mail code › Retrieved OTP`);
-            addLog('arrow', `   ↳ ${varName} = "${otpCode}"`);
+          const email=resolveVars(getRawInputValue(act.raw_input,'USERNAME',''),vars).trim();
+          addLog('info','▶ Read mail code from '+email+' (IMAP)...');
+          try {
+            const result=await runMailCodeAction(vars,act.output_variable_name||'otp',(key,fallback='')=>resolveVars(getRawInputValue(act.raw_input,key,fallback),vars),()=>stopSignalRef.current);
+            addLog('success','✔ Read mail code › UID '+result.uid+' | '+result.receivedAt);
+            addLog('arrow','   ↳ '+(act.output_variable_name||'otp')+' = "'+result.code+'"');
+          }catch(error:any){
+            if(stopSignalRef.current)return 'STOP';
+            if(act.continue_on_error)addLog('info','⚠ Read mail code › '+error.message+' (Skipped)');else throw error;
           }
-          await sleep(40);
         } else if (actType === 80 || actName.includes('read outlook')) {
           const data = resolveVars(getRawInputValue(act.raw_input, 'DATA', ''), vars).trim();
           const rawVar = act.output_variable_name || 'mailContent';

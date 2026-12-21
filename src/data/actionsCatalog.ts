@@ -174,7 +174,7 @@ export const ACTION_CATEGORIES: ActionCategory[] = [
     name: 'Mail',
     count: 2,
     actions: [
-      { type: 35, name: 'Read mail code', category: 'Mail', description: 'Fetch OTP code from IMAP email', hasOutVar: true, defaultOutVar: 'otp', defaultRawInput: [{ Key: 'USERNAME', Value: '' }, { Key: 'PASSWORD', Value: '' }, { Key: 'MAIL_SERVER', Value: 'imap.gmail.com' }, { Key: 'FROM_CONTAINS', Value: '' }, { Key: 'CODE_TYPE', Value: 'Number' }, { Key: 'CODE_LEN', Value: '6' }, { Key: 'CODE_XPATH', Value: '' }, { Key: 'CODE_ATTR', Value: 'text' }, { Key: 'PROXY', Value: '' }] },
+      { type: 35, name: 'Read mail code', category: 'Mail', description: 'Fetch OTP code from IMAP email', hasOutVar: true, defaultOutVar: 'otp', defaultRawInput: [{ Key: 'USERNAME', Value: '' }, { Key: 'PASSWORD', Value: '' }, { Key: 'MAIL_SERVER', Value: 'imap.gmail.com' }, { Key: 'FROM_CONTAINS', Value: '' }, { Key: 'CODE_TYPE', Value: 'Number' }, { Key: 'CODE_LEN', Value: '6' }, { Key: 'CODE_XPATH', Value: '' }, { Key: 'CODE_ATTR', Value: 'text' }, { Key: 'PROXY', Value: '' }, { Key: 'SUBJECT_CONTAINS', Value: '' }, { Key: 'BODY_CONTAINS', Value: '' }, { Key: 'MAX_AGE_MINUTES', Value: '1440' }, { Key: 'WAIT_SECONDS', Value: '30' }, { Key: 'MAILBOX', Value: 'INBOX' }] },
       { type: 80, name: 'Read outlook (Oauth2)', category: 'Mail', description: 'Fetch OTP code via Outlook OAuth2 API', hasOutVar: true, defaultOutVar: 'mailContent', defaultRawInput: [{ Key: 'DATA', Value: '' }, { Key: 'FROM_CONTAINS', Value: '' }, { Key: 'CODE_TYPE', Value: 'Full' }, { Key: 'CODE_LEN', Value: '6' }, { Key: 'CODE_XPATH', Value: '' }, { Key: 'CODE_ATTR', Value: 'text' }, { Key: 'PROXY', Value: '' }] },
     ]
   },

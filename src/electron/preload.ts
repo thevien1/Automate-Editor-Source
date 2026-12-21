@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('recorder:status', handler);
   },
   platform: process.platform,
+  readMailCode: (data:any) => ipcRenderer.invoke('mail:readCode',data),
+  cancelMailCode: (requestId:string) => ipcRenderer.invoke('mail:cancel',requestId),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
   getUpdateState: () => ipcRenderer.invoke('updater:state'),
   installUpdate: () => ipcRenderer.invoke('updater:install'),
