@@ -8,6 +8,7 @@ on:
         type: string
   push:
     branches: [main]
+    tags: ['3.*']
     paths:
       - .github/workflows/build-mac-intel.yml
       - scripts/mac-intel-release.cjs
@@ -128,6 +129,10 @@ jobs:
           set -euo pipefail
           TAG_SHA=$(gh api "repos/$GH_REPO/commits/$VERSION" --jq '.sha')
           test "$TAG_SHA" = "$SOURCE_SHA"
+          for ATTEMPT in $(seq 1 60); do
+            if gh release view "$VERSION" >/dev/null 2>&1; then break; fi
+            sleep 10
+          done
           gh release view "$VERSION" --json assets --jq '[.assets[].name]' > existing.json
           export VERSION
           node <<'NODE'
