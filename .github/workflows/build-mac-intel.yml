@@ -7,11 +7,7 @@ on:
         required: false
         type: string
   push:
-    branches: [main]
     tags: ['3.*']
-    paths:
-      - .github/workflows/build-mac-intel.yml
-      - scripts/mac-intel-release.cjs
 permissions:
   contents: write
 concurrency:
@@ -19,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     outputs:
       version: ${{ steps.release.outputs.version }}
       source_sha: ${{ steps.source.outputs.sha }}
