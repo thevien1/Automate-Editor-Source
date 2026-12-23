@@ -1,0 +1,147 @@
+name: Build macOS Intel (x64)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing immutable release tag to supplement with Intel installers
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-mac-intel.yml
+      - scripts/mac-intel-release.cjs
+permissions:
+  contents: write
+concurrency:
+  group: mac-intel-${{ github.event.inputs.version || 'current' }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-15-intel
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      source_sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+      - id: release
+        name: Select immutable application tag
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          VERSION="$REQUESTED_VERSION"
+          if [ -z "$VERSION" ]; then VERSION=$(node -p "require('./ci/package.json').version"); fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.version }}
+          path: source
+      - id: source
+        name: Verify application version and commit
+        working-directory: source
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - run: npm ci
+        working-directory: source
+      - name: Verify application units on Intel
+        working-directory: source
+        run: node --test scripts/test-mail-code.cjs scripts/test-platform-support.cjs scripts/test-app-updater.cjs scripts/test-runtime-isolation.cjs scripts/test-cross-platform-package.cjs scripts/test-branding.cjs scripts/test-window-tiling.cjs
+      - name: Verify native browser geometry on Intel
+        working-directory: source
+        run: ./node_modules/.bin/electron scripts/smoke-native-grid.cjs
+      - name: Build native Intel installers from tagged app source
+        working-directory: source
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run build:electron
+          ./node_modules/.bin/electron-builder --mac dmg zip --x64 --publish never
+      - name: Verify Intel signature and launch Editor and Runtime
+        run: node ci/scripts/mac-intel-release.cjs source verify
+      - name: Verify packaged Intel mail, MCP and Runtime dependencies
+        working-directory: source
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/electron scripts/smoke-mail-code.cjs "release/mac/SV Browser Automate Editor.app/Contents/Resources/app.asar"
+          ./node_modules/.bin/electron scripts/smoke-mcp-electron.cjs "release/mac/SV Browser Automate Editor.app/Contents/Resources/app.asar"
+          ./node_modules/.bin/electron scripts/smoke-mac-runtime.cjs "release/mac/SV Browser Automate Editor.app"
+      - name: Collect Intel files and verify checksums
+        run: node ci/scripts/mac-intel-release.cjs source collect
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-Intel-x64
+          path: source/release/${{ steps.release.outputs.version }}/mac/*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macOS-Intel-security-report
+          path: source/mac-intel-security-report.txt
+          if-no-files-found: ignore
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macOS-Intel-x64
+          path: intel
+      - name: Add Intel assets without replacing existing ARM files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          TAG_SHA=$(gh api "repos/$GH_REPO/commits/$VERSION" --jq '.sha')
+          test "$TAG_SHA" = "$SOURCE_SHA"
+          gh release view "$VERSION" --json assets --jq '[.assets[].name]' > existing.json
+          export VERSION
+          node <<'NODE'
+          const fs=require('fs'),path=require('path');
+          const local=fs.readdirSync('intel'),existing=JSON.parse(fs.readFileSync('existing.json'));
+          const found=local.filter(name=>existing.includes(name));
+          if(found.length&&found.length!==local.length)throw Error('Partial Intel release exists. Retry the publish job using the original build artifact; never overwrite assets.');
+          fs.writeFileSync('already-complete',found.length===local.length?'yes':'no');
+          NODE
+          if [ "$(cat already-complete)" = no ]; then
+            for FILE in intel/*; do
+              NAME=$(basename "$FILE")
+              if [[ "$NAME" == *-mac-x64.dmg ]]; then
+                gh release upload "$VERSION" "$FILE#Mac Intel (Core i5-i7-i9) - $NAME"
+              else
+                gh release upload "$VERSION" "$FILE"
+              fi
+            done
+          fi
+          gh release view "$VERSION" --json body --jq '.body' > previous-notes.md
+          if ! grep -q '<!-- mac-intel-x64 -->' previous-notes.md; then
+            {
+              echo '<!-- mac-intel-x64 -->'
+              echo '## Chọn đúng bộ cài macOS'
+              echo "- **Mac Intel (Core i5 / i7 / i9): [Tải mac-x64.dmg](https://github.com/$GH_REPO/releases/download/$VERSION/SV-Browser-Automate-Editor-$VERSION-mac-x64.dmg)**"
+              echo "- **Mac Apple Silicon (chip M): [Tải mac-arm64.dmg](https://github.com/$GH_REPO/releases/download/$VERSION/SV-Browser-Automate-Editor-$VERSION-mac-arm64.dmg)**"
+              echo '- Intel được build và chạy thử trên máy Intel x86_64; dùng đúng source tag của bản phát hành. Không ghi đè tag hoặc bộ cài ARM64.'
+              echo ''
+              cat previous-notes.md
+            } > release-notes.md
+            gh release edit "$VERSION" --title "$VERSION macOS" --notes-file release-notes.md
+          fi
+          echo "Mac Intel: https://github.com/$GH_REPO/releases/download/$VERSION/SV-Browser-Automate-Editor-$VERSION-mac-x64.dmg" >> "$GITHUB_STEP_SUMMARY"
